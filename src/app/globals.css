@@ -1,0 +1,289 @@
+@import "tailwindcss";
+
+@theme {
+  --color-ink: #0a0d12;
+  --color-abyss: #0e131a;
+  --color-panel: #131922;
+  --color-raised: #18202c;
+  --color-line: rgba(148, 163, 184, 0.14);
+  --color-snow: #f1f5f9;
+  --color-mist: #94a3b8;
+  --color-dim: #64748b;
+  --color-pulse: #38bdf8;
+  --color-mint: #34d399;
+  --color-ember: #fbbf24;
+  --color-blush: #fb7185;
+  --color-iris: #818cf8;
+
+  --font-display: "Inter", "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: "JetBrains Mono", "Cascadia Code", "Fira Code", Consolas, monospace;
+  --font-editor: "Inter", "Segoe UI", sans-serif;
+
+  --shadow-glow: 0 12px 32px rgba(0, 0, 0, 0.45);
+}
+
+/* ------------------------------- base ------------------------------ */
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background-color: var(--color-ink);
+  color: var(--color-snow);
+  overflow-x: hidden;
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+}
+
+::selection {
+  background: rgba(56, 189, 248, 0.24);
+  color: #f8fafc;
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: #0a0d12;
+}
+::-webkit-scrollbar-thumb {
+  background: #232c3b;
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #334155;
+}
+
+/* ------------------ software engineering blueprint field ----------- */
+
+.bg-grid {
+  background-image:
+    linear-gradient(rgba(148, 163, 184, 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(148, 163, 184, 0.045) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+
+.bg-grid-fine {
+  background-image:
+    linear-gradient(rgba(148, 163, 184, 0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(148, 163, 184, 0.03) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+.engineering-field {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  background-color: #0a0d12;
+  background-image:
+    linear-gradient(rgba(148, 163, 184, 0.055) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(148, 163, 184, 0.055) 1px, transparent 1px),
+    linear-gradient(rgba(56, 189, 248, 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(56, 189, 248, 0.045) 1px, transparent 1px);
+  background-size: 24px 24px, 24px 24px, 120px 120px, 120px 120px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+.mask-fade-y {
+  -webkit-mask-image: linear-gradient(to bottom, transparent, black 10%, black 88%, transparent);
+  mask-image: linear-gradient(to bottom, transparent, black 10%, black 88%, transparent);
+}
+
+/* ------------------------------ panels ----------------------------- */
+
+.panel {
+  background: rgba(19, 25, 34, 0.92);
+  border: 1px solid var(--color-line);
+  border-radius: 10px;
+}
+
+.panel-flat {
+  background: rgba(14, 19, 26, 0.9);
+  border: 1px solid var(--color-line);
+  border-radius: 8px;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  color: var(--color-mist);
+  border: 1px solid var(--color-line);
+  background: rgba(14, 19, 26, 0.8);
+  border-radius: 6px;
+  padding: 4px 10px;
+  white-space: nowrap;
+}
+
+/* ------------------------------ buttons ---------------------------- */
+
+.btn-workstation {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: 8px;
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  background: #0284c7;
+  color: #f8fafc;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  padding: 11px 20px;
+  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+  cursor: pointer;
+}
+
+.btn-workstation:hover:not(:disabled) {
+  background: #0ea5e9;
+  border-color: #7dd3fc;
+}
+
+.btn-workstation:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.btn-workstation:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.btn-workstation-emerald {
+  border-color: rgba(52, 211, 153, 0.45);
+  background: #059669;
+}
+
+.btn-workstation-emerald:hover:not(:disabled) {
+  background: #10b981;
+  border-color: #6ee7b7;
+}
+
+/* ------------------------------ fields ----------------------------- */
+
+.field {
+  width: 100%;
+  background: #0a0d12;
+  border: 1px solid var(--color-line);
+  border-radius: 8px;
+  padding: 10px 12px;
+  font-size: 13.5px;
+  color: var(--color-snow);
+  outline: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.field:focus {
+  border-color: rgba(56, 189, 248, 0.6);
+  box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.14);
+}
+
+.field::placeholder {
+  color: var(--color-dim);
+}
+
+/* ---------------------------- radiology fx ------------------------- */
+
+.scanline {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: rgba(56, 189, 248, 0.55);
+  box-shadow: 0 0 8px rgba(56, 189, 248, 0.4);
+  animation: scan-y 4.8s linear infinite;
+  pointer-events: none;
+}
+
+@keyframes scan-y {
+  0% { top: 0%; opacity: 0; }
+  8% { opacity: 1; }
+  92% { opacity: 1; }
+  100% { top: 100%; opacity: 0; }
+}
+
+.heat-blob {
+  position: absolute;
+  border-radius: 9999px;
+  background: radial-gradient(
+    circle,
+    rgba(239, 68, 68, 0.82) 0%,
+    rgba(245, 158, 11, 0.52) 38%,
+    rgba(56, 189, 248, 0.14) 70%,
+    transparent 100%
+  );
+  mix-blend-mode: screen;
+  filter: blur(2px);
+  pointer-events: none;
+}
+
+.crosshair-x,
+.crosshair-y {
+  position: absolute;
+  background: rgba(148, 163, 184, 0.16);
+  pointer-events: none;
+}
+.crosshair-x { left: 0; right: 0; top: 50%; height: 1px; }
+.crosshair-y { top: 0; bottom: 0; left: 50%; width: 1px; }
+
+/* ------------------------------ motion ----------------------------- */
+
+@keyframes blink-dot {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.3; }
+}
+.blink {
+  animation: blink-dot 1.8s ease-in-out infinite;
+}
+
+@keyframes caret-blink {
+  0%, 45% { opacity: 1; }
+  50%, 95% { opacity: 0; }
+}
+.caret::after {
+  content: "_";
+  color: var(--color-pulse);
+  animation: caret-blink 1s steps(1) infinite;
+}
+
+/* ------------------------------ text fx ---------------------------- */
+
+.outline-text {
+  color: transparent;
+  -webkit-text-stroke: 1px rgba(148, 163, 184, 0.35);
+}
+
+/* ------------------------------ report ----------------------------- */
+
+.report-pre {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.7;
+  white-space: pre-wrap;
+  word-break: break-word;
+  color: var(--color-mist);
+}
+
+/* ----------------------------- number bar -------------------------- */
+
+.bar-track {
+  position: relative;
+  height: 6px;
+  border-radius: 3px;
+  background: rgba(148, 163, 184, 0.1);
+  overflow: hidden;
+}

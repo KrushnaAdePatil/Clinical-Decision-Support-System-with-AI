@@ -1,0 +1,2 @@
+# Keep shell entrypoints LF-terminated so containers run on Windows clones too
+*.sh text eol=lf

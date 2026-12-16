@@ -1,0 +1,43 @@
+# Dependencies
+node_modules/
+.venv/
+venv/
+env/
+
+# Next.js build & caches
+.next/
+out/
+dist/
+build/
+*.tsbuildinfo
+next-env.d.ts
+
+# Python bytecode & caches
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+
+# Java / Maven build artifacts
+services/cdss-spring/target/
+
+# Dataset & large binary model weights
+Dataset/
+models/*.pth
+models/*.pt
+models/*.onnx
+models/*.h5
+
+# Local runtime databases & secrets
+database/*.db
+database/*.db-wal
+database/*.db-shm
+database/*.sqlite*
+.env
+.env*.local
+
+# IDE & OS files
+.vscode/
+.DS_Store
+Thumbs.db
+*.log

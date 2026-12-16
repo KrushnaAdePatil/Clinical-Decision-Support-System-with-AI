@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+
+{% block title %}Patient Case Archive & Audit Trail — AI-Powered CDSS{% endblock %}
+
+{% block content %}
+<div class="card">
+  <div class="card-header">
+    <div>
+      <h1 class="card-title" style="font-size: 1.25rem;">
+        <i data-lucide="archive" style="color: #06b6d4;"></i>
+        Persistent Clinical Case Archive
+      </h1>
+      <span style="font-size: 0.8rem; color: #94a3b8;">
+        Stored in local SQLite database (zero-configuration audit trail)
+      </span>
+    </div>
+    <div>
+      <button id="refreshCasesBtn" class="btn btn-secondary" style="width: auto;">
+        <i data-lucide="refresh-cw" style="width: 14px; height: 14px;"></i>
+        Refresh Records
+      </button>
+    </div>
+  </div>
+
+  <div style="overflow-x: auto;">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Case Ref</th>
+          <th>Patient ID</th>
+          <th>Demographics</th>
+          <th>Top Diagnosis</th>
+          <th>Confidence</th>
+          <th>Review Status</th>
+          <th>Assessment Date</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody id="casesTableBody">
+        <tr>
+          <td colspan="8" style="text-align: center; color: #64748b; padding: 2rem;">
+            Loading case records from database...
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Case Detail Modal -->
+<div id="caseModal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.75); backdrop-filter: blur(4px); z-index: 200; align-items: center; justify-content: center; padding: 1.5rem;">
+  <div class="card" style="max-width: 800px; width: 100%; max-height: 90vh; overflow-y: auto; margin-bottom: 0;">
+    <div class="card-header">
+      <h2 class="card-title" id="modalCaseRef">Case Record Details</h2>
+      <button id="closeModalBtn" style="background: none; border: none; color: #94a3b8; cursor: pointer;">
+        <i data-lucide="x" style="width: 20px; height: 20px;"></i>
+      </button>
+    </div>
+
+    <div id="modalBody">
+      <!-- Modal contents injected by JS -->
+    </div>
+  </div>
+</div>
+{% endblock %}
