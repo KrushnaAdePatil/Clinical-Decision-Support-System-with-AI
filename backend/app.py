@@ -9,17 +9,24 @@ API:    POST /api/assess                 X-ray + patient + answers -> full asses
         GET  /api/cases/{id}/shap        exact SHAP values of the fusion model for any disease
         GET  /api/cases, /api/cases/{id}, POST /api/cases/{id}/review
         GET  /api/symptoms, /api/samples, /api/metrics, /api/health
+Login:  POST /api/auth/login, /api/auth/logout, /api/auth/setup (first admin), /api/auth/password
+        GET  /api/auth/status, /api/auth/me
+Admin:  GET/POST /api/admin/users, PATCH /api/admin/users/{id}, POST /api/admin/users/{id}/reset-password,
+        GET  /api/admin/audit
+Every /api route except health, auth/status, auth/login and auth/setup needs a logged-in session (backend/auth.py).
+Doctors see only their own cases; radiologists and admins see all.
 """
 
 import csv
 import json
+import os
 import sys
 from io import BytesIO
 from pathlib import Path
 
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from PIL import Image, UnidentifiedImageError
 
@@ -27,6 +34,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "ml"))
 sys.path.insert(0, str(ROOT / "backend"))
 
+import auth  # noqa: E402
 import database as db  # noqa: E402
 from chatbot import ProjectGuide  # noqa: E402
 from cdss import CDSS, DISPLAY  # noqa: E402
@@ -36,6 +44,8 @@ from symptoms import SYMPTOMS  # noqa: E402
 MAX_UPLOAD_BYTES = 15 * 1024 * 1024
 
 db.init_db()
+auth.init_db()
+auth.purge_expired_sessions()
 engine = CDSS()
 guide = ProjectGuide(engine, db.get_case)  # offline project chatbot (backend/chatbot.py)
 # Test-set examples at the model's input size. A fresh clone has no Dataset/ folder, so it falls back to
@@ -46,7 +56,53 @@ if not (CACHE / "manifest.csv").exists():
 app = FastAPI(title="Chest X-ray + Symptom Clinical Decision Support")
 # Lets the frontend run on a separate local dev server (e.g. port 5500) against this API.
 app.add_middleware(CORSMiddleware, allow_origin_regex=r"https?://(localhost|127\.0\.0\.1)(:\d+)?",
-                   allow_methods=["*"], allow_headers=["*"])
+                   allow_methods=["*"], allow_headers=["*"], allow_credentials=True)
+
+# ------------------------------------------------------------------ login check
+# /api routes that work without logging in. Everything else under /api needs a valid session cookie.
+PUBLIC_API = {"/api/health", "/api/auth/status", "/api/auth/login", "/api/auth/setup"}
+# While an account must change its (temporary) password, only these work.
+PASSWORD_CHANGE_API = {"/api/auth/me", "/api/auth/password", "/api/auth/logout"}
+# Set CDSS_SECURE_COOKIE=1 when the app is served over HTTPS, so the cookie is never sent over plain HTTP.
+SECURE_COOKIE = os.environ.get("CDSS_SECURE_COOKIE") == "1"
+
+
+def _ip(request: Request):
+    return request.client.host if request.client else None
+
+
+@app.middleware("http")
+async def require_login(request: Request, call_next):
+    path = request.url.path
+    if not path.startswith("/api/") or path in PUBLIC_API or request.method == "OPTIONS":
+        return await call_next(request)
+    user = auth.session_user(request.cookies.get(auth.SESSION_COOKIE))
+    if user is None:
+        return JSONResponse({"detail": "Please log in.", "code": "login_required"}, status_code=401)
+    if user["must_change"] and path not in PASSWORD_CHANGE_API:
+        return JSONResponse({"detail": "Change your temporary password first.", "code": "password_change_required"},
+                            status_code=403)
+    request.state.user = user
+    return await call_next(request)
+
+
+def _user(request: Request) -> dict:
+    return request.state.user
+
+
+def _require_role(request: Request, *roles) -> dict:
+    user = _user(request)
+    if user["role"] not in roles:
+        raise HTTPException(403, "Your role does not allow this.")
+    return user
+
+
+def _case_for(request: Request, case_id: int) -> dict:
+    """The case if this user may open it. A case of another doctor answers 404, so its existence is not revealed."""
+    case = db.get_case(case_id)
+    if case is None or not auth.can_access_case(_user(request), case):
+        raise HTTPException(404, "Case not found")
+    return case
 (ROOT / "docs" / "figures").mkdir(parents=True, exist_ok=True)
 app.mount("/figures", StaticFiles(directory=ROOT / "docs" / "figures"), name="figures")
 
@@ -116,6 +172,7 @@ def _parse_answers(raw: str) -> dict:
 
 @app.post("/api/assess")
 async def assess(
+    request: Request,
     image: UploadFile | None = File(None),
     sample: str = Form(""),
     answers: str = Form("{}"),
@@ -153,63 +210,65 @@ async def assess(
 
     result, gray, logits = engine.full_assessment(pil, parsed, age)
     stored = {k: v for k, v in result.items() if k not in ("image", "heatmap")}
-    case_id, case_ref = db.save_case(patient, image_name, gray, logits, result["answers"], stored)
+    user = _user(request)
+    case_id, case_ref = db.save_case(patient, image_name, gray, logits, result["answers"], stored, created_by=user["id"])
+    auth.audit(user, "case_create", case_id, f"{case_ref}; lead {result['lead']['disease']}", _ip(request))
     return {"case_id": case_id, "case_ref": case_ref, "patient": patient, **result}
 
 
 @app.post("/api/cases/{case_id}/answers")
 async def change_answers(case_id: int, request: Request):
-    case = db.get_case(case_id)
-    if case is None:
-        raise HTTPException(404, "Case not found")
+    case = _case_for(request, case_id)
     body = await request.json()
     answers = {**case["answers"], **_parse_answers(json.dumps(body.get("answers", {})))}
     result = engine.assess(case["image_logits"], answers)
     db.update_assessment(case_id, result["answers"], result)
+    changed = sorted(k for k in answers if answers[k] != case["answers"].get(k))
+    auth.audit(_user(request), "case_answers", case_id, "changed: " + ", ".join(changed), _ip(request))
     return {"case_id": case_id, **result}
 
 
 @app.get("/api/cases/{case_id}/heatmap")
-def heatmap(case_id: int, disease: str):
+def heatmap(case_id: int, disease: str, request: Request):
     if disease not in CLASSES:
         raise HTTPException(400, "Unknown disease")
-    case = db.get_case(case_id)
-    if case is None:
-        raise HTTPException(404, "Case not found")
+    case = _case_for(request, case_id)
     return engine.heatmap(case["gray"], disease)
 
 
 @app.get("/api/cases/{case_id}/lime")
-def lime(case_id: int, disease: str):
+def lime(case_id: int, disease: str, request: Request):
     if disease not in CLASSES:
         raise HTTPException(400, "Unknown disease")
-    case = db.get_case(case_id)
-    if case is None:
-        raise HTTPException(404, "Case not found")
+    case = _case_for(request, case_id)
     return engine.lime(case["gray"], disease)
 
 
 @app.get("/api/cases/{case_id}/shap")
-def shap(case_id: int, disease: str):
+def shap(case_id: int, disease: str, request: Request):
     if disease not in CLASSES:
         raise HTTPException(400, "Unknown disease")
-    case = db.get_case(case_id)
-    if case is None:
-        raise HTTPException(404, "Case not found")
+    case = _case_for(request, case_id)
     return engine.shap(case["image_logits"], case["answers"], disease)
 
 
 @app.get("/api/cases")
-def cases():
-    return {"cases": db.list_cases()}
+def cases(request: Request):
+    user = _user(request)
+    return {"cases": db.list_cases(owner_id=None if auth.sees_all_cases(user) else user["id"]),
+            "scope": "all" if auth.sees_all_cases(user) else "mine"}
+
+
+def _name_of(user_id):
+    u = auth.get_user(user_id) if user_id else None
+    return u["full_name"] if u else None
 
 
 @app.get("/api/cases/{case_id}")
-def case_detail(case_id: int):
+def case_detail(case_id: int, request: Request):
     from xai import gray_png_b64
-    case = db.get_case(case_id)
-    if case is None:
-        raise HTTPException(404, "Case not found")
+    case = _case_for(request, case_id)
+    auth.audit(_user(request), "case_view", case_id, case["case_ref"], _ip(request))
     # Recompute from the stored X-ray outputs and answers, so older cases also get
     # every current explanation (SHAP etc.). Fast: the X-ray model is not re-run.
     result = engine.assess(case["image_logits"], case["answers"])
@@ -219,6 +278,8 @@ def case_detail(case_id: int):
                     "history": case["history"]},
         "image_name": case["image_name"], "review_status": case["review_status"],
         "clinician_notes": case["clinician_notes"], "image": gray_png_b64(case["gray"]),
+        "created_by": _name_of(case.get("created_by")), "reviewed_by": _name_of(case.get("reviewed_by")),
+        "reviewed_at": case.get("reviewed_at"),
         "heatmap": engine.heatmap(case["gray"], result["lead"]["disease"]),
         "warnings": [], **result,
     }
@@ -230,9 +291,11 @@ async def review(case_id: int, request: Request):
     status = str(body.get("status", "")).lower()
     if status not in db.REVIEW_STATUSES:
         raise HTTPException(400, f"status must be one of {sorted(db.REVIEW_STATUSES)}")
-    if not db.update_review(case_id, status, str(body.get("notes", ""))[:2000]):
-        raise HTTPException(404, "Case not found")
-    return {"ok": True, "status": status}
+    case = _case_for(request, case_id)
+    user = _user(request)
+    db.update_review(case_id, status, str(body.get("notes", ""))[:2000], reviewer_id=user["id"])
+    auth.audit(user, "case_review", case_id, f"{case['review_status']} -> {status}", _ip(request))
+    return {"ok": True, "status": status, "reviewed_by": user["full_name"]}
 
 
 @app.get("/api/metrics")
@@ -260,7 +323,141 @@ async def chat(request: Request):
     body = await request.json()
     case_id = body.get("case_id")
     case_id = int(case_id) if isinstance(case_id, (int, str)) and str(case_id).isdigit() else None
+    if case_id is not None:
+        case = db.get_case(case_id)
+        if case is None or not auth.can_access_case(_user(request), case):
+            case_id = None  # answer generally rather than reveal another doctor's case
     return guide.reply(str(body.get("message", "")), case_id)
+
+
+# ------------------------------------------------------------------ login, logout, password
+async def _body(request: Request) -> dict:
+    try:
+        body = await request.json()
+    except ValueError:
+        raise HTTPException(400, "Expected a JSON body.")
+    if not isinstance(body, dict):
+        raise HTTPException(400, "Expected a JSON object.")
+    return body
+
+
+def _set_session(response: Response, token: str):
+    response.set_cookie(auth.SESSION_COOKIE, token, httponly=True, samesite="strict", secure=SECURE_COOKIE,
+                        max_age=auth.MAX_HOURS * 3600, path="/")
+
+
+@app.get("/api/auth/status")
+def auth_status(request: Request):
+    """Public: whether first-time set-up is needed and who is logged in (if anyone)."""
+    user = auth.session_user(request.cookies.get(auth.SESSION_COOKIE))
+    return {"setup_required": auth.user_count() == 0, "user": auth.public(user),
+            "idle_minutes": auth.IDLE_MINUTES, "min_password": auth.MIN_PASSWORD}
+
+
+@app.post("/api/auth/setup")
+async def auth_setup(request: Request, response: Response):
+    """Creates the first admin account. Refused once any account exists."""
+    body = await _body(request)
+    try:
+        user = auth.setup_first_admin(body.get("username"), body.get("full_name"), body.get("password"))
+    except auth.AuthError as e:
+        raise HTTPException(400, str(e))
+    auth.audit(user, "setup_first_admin", ip=_ip(request))
+    _set_session(response, auth.create_session(user["id"], _ip(request)))
+    return {"user": auth.public(user)}
+
+
+@app.post("/api/auth/login")
+async def login(request: Request, response: Response):
+    body = await _body(request)
+    try:
+        user = auth.authenticate(body.get("username"), body.get("password"))
+    except auth.AuthError as e:
+        auth.audit(None, "login_failed", detail=str(e), ip=_ip(request),
+                   username=str(body.get("username", ""))[:40].strip().lower())
+        raise HTTPException(401, str(e))
+    auth.end_session(request.cookies.get(auth.SESSION_COOKIE))  # a new session id at every login
+    _set_session(response, auth.create_session(user["id"], _ip(request)))
+    auth.audit(user, "login", ip=_ip(request))
+    return {"user": auth.public(user)}
+
+
+@app.post("/api/auth/logout")
+def logout(request: Request, response: Response):
+    auth.end_session(request.cookies.get(auth.SESSION_COOKIE))
+    response.delete_cookie(auth.SESSION_COOKIE, path="/")
+    auth.audit(_user(request), "logout", ip=_ip(request))
+    return {"ok": True}
+
+
+@app.get("/api/auth/me")
+def me(request: Request):
+    return {"user": auth.public(_user(request))}
+
+
+@app.post("/api/auth/password")
+async def change_password(request: Request):
+    body = await _body(request)
+    user = _user(request)
+    try:
+        auth.change_password(user["id"], body.get("old_password"), body.get("new_password"),
+                             keep_token=request.cookies.get(auth.SESSION_COOKIE))
+    except auth.AuthError as e:
+        auth.audit(user, "password_change_failed", detail=str(e), ip=_ip(request))
+        raise HTTPException(400, str(e))
+    auth.audit(user, "password_change", ip=_ip(request))
+    return {"user": auth.public(auth.get_user(user["id"]))}
+
+
+# ------------------------------------------------------------------ admin: accounts and audit log
+@app.get("/api/admin/users")
+def admin_users(request: Request):
+    _require_role(request, "admin")
+    return {"users": auth.list_users(), "roles": list(auth.ROLES)}
+
+
+@app.post("/api/admin/users")
+async def admin_create_user(request: Request):
+    admin = _require_role(request, "admin")
+    body = await _body(request)
+    try:
+        user, temp = auth.create_user(body.get("username"), body.get("full_name"), body.get("role"))
+    except auth.AuthError as e:
+        raise HTTPException(400, str(e))
+    auth.audit(admin, "user_create", detail=f"{user['username']} as {user['role']}", ip=_ip(request))
+    return {"user": user, "temporary_password": temp}
+
+
+@app.patch("/api/admin/users/{user_id}")
+async def admin_update_user(user_id: int, request: Request):
+    admin = _require_role(request, "admin")
+    body = await _body(request)
+    active = body.get("active")
+    try:
+        user = auth.update_user(user_id, admin["id"], role=body.get("role"), full_name=body.get("full_name"),
+                                active=None if active is None else bool(active))
+    except auth.AuthError as e:
+        raise HTTPException(400, str(e))
+    changes = ", ".join(f"{k}={body[k]}" for k in ("role", "active", "full_name") if k in body)
+    auth.audit(admin, "user_update", detail=f"{user['username']}: {changes}", ip=_ip(request))
+    return {"user": user}
+
+
+@app.post("/api/admin/users/{user_id}/reset-password")
+def admin_reset_password(user_id: int, request: Request):
+    admin = _require_role(request, "admin")
+    try:
+        temp = auth.reset_password(user_id)
+    except auth.AuthError as e:
+        raise HTTPException(404, str(e))
+    auth.audit(admin, "password_reset", detail=auth.get_user(user_id)["username"], ip=_ip(request))
+    return {"temporary_password": temp}
+
+
+@app.get("/api/admin/audit")
+def admin_audit(request: Request, limit: int = 200, action: str = "", username: str = ""):
+    _require_role(request, "admin")
+    return {"entries": auth.list_audit(limit, action or None, username or None)}
 
 
 # The frontend is mounted last so that /api/... and /figures/... take priority.

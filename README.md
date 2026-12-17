@@ -40,6 +40,8 @@ abnormal test X-rays come from the same patient-ID range, because image features
 - **Suggested tests**: when the top suspects are within 10 percentage points, tests that tell those diseases apart; otherwise first-line workup.
 - Pneumonia, consolidation and infiltration are shown as one "infection-type opacity" group because they look alike on X-ray.
 - Case history with clinician review, stored locally in SQLite.
+- **Accounts and roles**: login with hashed passwords, doctor / radiologist / admin roles, doctors see only their own
+  cases, the reviewer of every case is recorded, account lockout, session timeout and an audit log (see below).
 
 ## Run it on another laptop (no dataset or GPU needed)
 
@@ -66,6 +68,30 @@ python run.py            # opens http://localhost:8001
 Needs `models/image_model.pth`, `models/fusion_model.json` and `models/metrics.json` (produced by the pipeline below).
 Test-set examples in the app come from `Dataset/cache<size>/` (size of the X-ray model, see `models/image_training.json`).
 To work on the UI only, without models or a GPU, see `frontend/README.md` (mock mode).
+
+## Accounts and login
+
+The first time the app starts with no accounts, the login page asks you to create the **administrator** account.
+The admin then adds the other users on the **Admin** page; each gets a temporary password (shown once) and must choose
+their own at first login.
+
+| Role | Can do |
+|---|---|
+| Doctor | create cases, see and review only their own cases |
+| Radiologist | see and review every case |
+| Admin | everything a radiologist can, plus create, disable and reset accounts and read the audit log |
+
+- Passwords are hashed (scrypt with a random salt, Python standard library: no extra package).
+- 5 wrong passwords lock the account for 15 minutes.
+- A session ends after 30 minutes without activity or 12 hours in total.
+- The session cookie is HttpOnly and SameSite=Strict; the database keeps only a hash of each session token.
+- The audit log records logins, failed logins, case creation, opening, answer changes, reviews and account changes,
+  without patient names or passwords.
+- Cases saved before accounts existed have no owner: radiologists and admins see them, doctors do not.
+- The login check costs about 0.5 ms per request; reading an X-ray is unchanged.
+- Tests: `python tests/test_auth.py` (uses a temporary database, never `database/cases.db`).
+- Behind HTTPS, set `CDSS_SECURE_COOKIE=1`. Forgotten passwords are reset by an admin; if the only admin forgets
+  theirs, delete the `users` and `sessions` tables from `database/cases.db` to run the first-time set-up again.
 
 ## Reproduce the pipeline
 
@@ -101,7 +127,8 @@ ml/
   xai.py                 Grad-CAM
   explain.py             SHAP (exact, fusion model) and LIME (X-ray model)
   cdss.py                joins everything into one assessment
-backend/                 FastAPI JSON API (docs/API.md) and SQLite case store; also serves frontend/
+backend/                 FastAPI JSON API (docs/API.md), SQLite case store and accounts (auth.py); also serves frontend/
+tests/test_auth.py       login, roles, case ownership, lockout, timeout and audit-log tests
 frontend/                static HTML/CSS/JS, one file per UI component, mock data for working
                          without the backend (see frontend/README.md)
 models/                  trained models, splits and metrics

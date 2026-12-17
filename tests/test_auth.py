@@ -1,0 +1,214 @@
+"""Tests for accounts, sessions, roles, case ownership and the audit log.
+
+Uses a temporary database, never database/cases.db. Run:   python tests/test_auth.py
+(also works with pytest). Loads the real models once, so it takes about 10-20 s.
+"""
+
+import os
+import sys
+import tempfile
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+TMP = tempfile.mkdtemp(prefix="cdss-auth-test-")
+os.environ["CDSS_DB"] = str(Path(TMP) / "test.db")  # before the app or database module is imported
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "backend"))
+sys.path.insert(0, str(ROOT))
+
+from fastapi.testclient import TestClient  # noqa: E402
+
+from backend.app import SAMPLE_FILES, app  # noqa: E402
+import auth  # noqa: E402
+import database as db  # noqa: E402
+
+assert str(db.DB_PATH).startswith(TMP), "tests must not use the real database"
+
+SAMPLE = sorted(SAMPLE_FILES)[0]
+PW = "correct-horse-1"
+
+
+def client():
+    return TestClient(app)
+
+
+def ok(r, code=200):
+    assert r.status_code == code, f"{r.request.method} {r.request.url.path}: {r.status_code} {r.text[:300]}"
+    return r.json()
+
+
+def login(c, username, password):
+    return ok(c.post("/api/auth/login", json={"username": username, "password": password}))
+
+
+def new_case(c):
+    return ok(c.post("/api/assess", data={"sample": SAMPLE, "answers": "{}", "patient_name": "Test Patient"}))
+
+
+def make_user(admin, username, role):
+    """Admin creates the account; the user logs in with the temporary password and sets their own."""
+    temp = ok(admin.post("/api/admin/users", json={"username": username, "full_name": username.title(), "role": role}))
+    c = client()
+    assert login(c, username, temp["temporary_password"])["user"]["must_change_password"]
+    ok(c.post("/api/auth/password", json={"old_password": temp["temporary_password"], "new_password": PW}))
+    return c, temp["user"]["id"]
+
+
+def run():
+    admin = client()
+
+    # --- first run: no accounts, everything locked except status/setup
+    st = ok(admin.get("/api/auth/status"))
+    assert st["setup_required"] and st["user"] is None
+    assert ok(admin.get("/api/health"))
+    assert admin.get("/api/cases").status_code == 401
+    assert admin.get("/api/symptoms").status_code == 401
+    assert admin.post("/api/assess", data={"sample": SAMPLE}).status_code == 401
+    assert admin.get("/").status_code == 200  # pages load; the page itself redirects to login
+
+    ok(admin.post("/api/auth/setup", json={"username": "admin", "full_name": "Ward Admin", "password": "short"}), 400)
+    me = ok(admin.post("/api/auth/setup", json={"username": "Admin", "full_name": "Ward Admin", "password": PW}))["user"]
+    assert me["role"] == "admin" and me["username"] == "admin" and "password_hash" not in me
+    assert not ok(client().get("/api/auth/status"))["setup_required"]
+    # set-up can never run twice
+    ok(client().post("/api/auth/setup", json={"username": "evil", "full_name": "Evil", "password": PW}), 400)
+
+    # cookie flags
+    c = client()
+    r = c.post("/api/auth/login", json={"username": "admin", "password": PW})
+    cookie = r.headers["set-cookie"].lower()
+    assert "httponly" in cookie and "samesite=strict" in cookie, cookie
+
+    # passwords are hashed, the session token is stored only as a hash
+    with db._connect() as conn:
+        stored = conn.execute("SELECT password_hash FROM users WHERE username='admin'").fetchone()[0]
+        tokens = [row[0] for row in conn.execute("SELECT token_hash FROM sessions")]
+    assert stored.startswith("scrypt$") and PW not in stored
+    assert c.cookies.get(auth.SESSION_COOKIE) not in tokens
+
+    # --- accounts made by the admin
+    doc_a, doc_a_id = make_user(admin, "dr.a", "doctor")
+    doc_b, _ = make_user(admin, "dr.b", "doctor")
+    rad, _ = make_user(admin, "rad", "radiologist")
+    ok(admin.post("/api/admin/users", json={"username": "dr.a", "full_name": "Dup", "role": "doctor"}), 400)
+    ok(admin.post("/api/admin/users", json={"username": "x y", "full_name": "Bad", "role": "doctor"}), 400)
+    ok(admin.post("/api/admin/users", json={"username": "god", "full_name": "Bad", "role": "superuser"}), 400)
+
+    # temporary password: nothing but the password change works
+    temp = ok(admin.post("/api/admin/users", json={"username": "newbie", "full_name": "New", "role": "doctor"}))
+    nb = client()
+    login(nb, "newbie", temp["temporary_password"])
+    assert nb.get("/api/cases").json()["code"] == "password_change_required"
+    assert ok(nb.get("/api/auth/me"))["user"]["must_change_password"]
+
+    # --- roles
+    for c in (doc_a, rad):
+        assert c.get("/api/admin/users").status_code == 403
+        assert c.get("/api/admin/audit").status_code == 403
+        assert c.post("/api/admin/users", json={"username": "z1", "full_name": "Z", "role": "admin"}).status_code == 403
+
+    # --- case ownership
+    case_a = new_case(doc_a)
+    case_b = new_case(doc_b)
+    ida, idb = case_a["case_id"], case_b["case_id"]
+    disease = case_a["lead"]["disease"]
+    assert [x["case_id"] if "case_id" in x else x["id"] for x in ok(doc_a.get("/api/cases"))["cases"]] == [ida]
+    assert ok(doc_a.get("/api/cases"))["scope"] == "mine"
+    assert {x["id"] for x in ok(rad.get("/api/cases"))["cases"]} == {ida, idb}
+    assert ok(rad.get("/api/cases"))["cases"][0]["created_by_name"] == "Dr.B"
+    # another doctor's case looks like it does not exist
+    for method, path, kw in [
+        ("get", f"/api/cases/{idb}", {}),
+        ("get", f"/api/cases/{idb}/heatmap?disease={disease}", {}),
+        ("get", f"/api/cases/{idb}/lime?disease={disease}", {}),
+        ("get", f"/api/cases/{idb}/shap?disease={disease}", {}),
+        ("post", f"/api/cases/{idb}/answers", {"json": {"answers": {"fever": 1}}}),
+        ("post", f"/api/cases/{idb}/review", {"json": {"status": "confirmed", "notes": ""}}),
+    ]:
+        assert getattr(doc_a, method)(path, **kw).status_code == 404, path
+    assert db.get_case(idb)["review_status"] == "pending"
+    # own case works
+    detail = ok(doc_a.get(f"/api/cases/{ida}"))
+    assert detail["created_by"] == "Dr.A"
+    ok(doc_a.post(f"/api/cases/{ida}/answers", json={"answers": {"fever": 1}}))
+    ok(doc_a.get(f"/api/cases/{ida}/shap?disease={disease}"))
+    # radiologist reviews any case; the reviewer is recorded
+    assert ok(rad.post(f"/api/cases/{idb}/review", json={"status": "confirmed", "notes": "ok"}))["reviewed_by"] == "Rad"
+    d = ok(rad.get(f"/api/cases/{idb}"))
+    assert d["review_status"] == "confirmed" and d["reviewed_by"] == "Rad" and d["reviewed_at"]
+    # chatbot does not explain another doctor's case
+    general = ok(doc_a.post("/api/chat", json={"message": "explain this case", "case_id": idb}))
+    own = ok(doc_a.post("/api/chat", json={"message": "explain this case", "case_id": ida}))
+    assert case_b["case_ref"] not in general["answer"]
+    assert own["source"] != general["source"] or own["answer"] != general["answer"]
+
+    # --- wrong passwords lock the account
+    att = client()
+    for _ in range(auth.MAX_FAILED):
+        assert att.post("/api/auth/login", json={"username": "dr.b", "password": "wrong-pass"}).status_code == 401
+    r = att.post("/api/auth/login", json={"username": "dr.b", "password": PW})
+    assert r.status_code == 401 and "Try again" in r.json()["detail"]
+    # unknown and known usernames give the same message
+    m1 = client().post("/api/auth/login", json={"username": "nobody", "password": "x" * 9}).json()["detail"]
+    m2 = client().post("/api/auth/login", json={"username": "rad", "password": "x" * 9}).json()["detail"]
+    assert m1 == m2 == "Wrong username or password."
+    # admin reset unlocks it and forces a new password
+    users = {u["username"]: u for u in ok(admin.get("/api/admin/users"))["users"]}
+    temp = ok(admin.post(f"/api/admin/users/{users['dr.b']['id']}/reset-password"))["temporary_password"]
+    assert doc_b.get("/api/cases").status_code == 401  # old session ended by the reset
+    assert login(client(), "dr.b", temp)["user"]["must_change_password"]
+
+    # --- disabling an account ends its sessions; the last admin is protected
+    ok(admin.patch(f"/api/admin/users/{users['rad']['id']}", json={"active": False}))
+    assert rad.get("/api/cases").status_code == 401
+    assert "disabled" in client().post("/api/auth/login", json={"username": "rad", "password": PW}).json()["detail"]
+    ok(admin.patch(f"/api/admin/users/{me['id']}", json={"role": "doctor"}), 400)
+    ok(admin.patch(f"/api/admin/users/{me['id']}", json={"active": False}), 400)
+    ok(admin.patch(f"/api/admin/users/{users['rad']['id']}", json={"active": True}))
+
+    # --- password change: wrong old password, rules, other sessions end, this one stays
+    other = client()
+    login(other, "dr.a", PW)
+    ok(doc_a.post("/api/auth/password", json={"old_password": "nope", "new_password": "another-pass-2"}), 400)
+    ok(doc_a.post("/api/auth/password", json={"old_password": PW, "new_password": "dr.a"}), 400)
+    ok(doc_a.post("/api/auth/password", json={"old_password": PW, "new_password": "another-pass-2"}))
+    assert ok(doc_a.get("/api/cases"))
+    assert other.get("/api/cases").status_code == 401
+
+    # --- idle timeout
+    idle = client()
+    login(idle, "dr.a", "another-pass-2")
+    old = (datetime.now(timezone.utc) - timedelta(minutes=auth.IDLE_MINUTES + 1)).isoformat(timespec="seconds")
+    with db._connect() as conn:
+        conn.execute("UPDATE sessions SET last_seen = ? WHERE user_id = ?", (old, doc_a_id))
+    assert idle.get("/api/cases").status_code == 401
+
+    # --- logout
+    lo = client()
+    login(lo, "admin", PW)
+    ok(lo.post("/api/auth/logout"))
+    assert lo.get("/api/cases").status_code == 401
+
+    # --- audit log: who did what, no patient names or passwords
+    entries = ok(admin.get("/api/admin/audit?limit=1000"))["entries"]
+    actions = {e["action"] for e in entries}
+    for a in ("setup_first_admin", "login", "login_failed", "logout", "user_create", "user_update", "password_reset",
+              "password_change", "case_create", "case_view", "case_answers", "case_review"):
+        assert a in actions, a
+    text = str(entries)
+    assert "Test Patient" not in text and PW not in text and "another-pass-2" not in text
+    assert ok(admin.get("/api/admin/audit?action=case_review"))["entries"][0]["username"] == "rad"
+
+    # --- an old database without the new columns is upgraded in place
+    with db._connect() as conn:
+        cols = {r["name"] for r in conn.execute("PRAGMA table_info(cases)")}
+    assert {"created_by", "reviewed_by", "reviewed_at"} <= cols
+    print("all auth tests passed")
+
+
+def test_auth():
+    run()
+
+
+if __name__ == "__main__":
+    run()

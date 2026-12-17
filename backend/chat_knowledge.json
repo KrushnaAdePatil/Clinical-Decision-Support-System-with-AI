@@ -83,7 +83,7 @@
    "where are my cases",
    "case list"
   ],
-  "a": "The <b>Worklist</b> lists every saved case, most urgent first (URGENT, then PRIORITY, then ROUTINE), with the most likely finding, patient, date and review status. You can filter by review status (pending, confirmed, corrected, escalated) and click a case to reopen its report. It shows how the urgency indicator helps a doctor decide which X-ray to look at first.",
+  "a": "The <b>Worklist</b> lists saved cases, most urgent first (URGENT, then PRIORITY, then ROUTINE), with the most likely finding, patient, date, review status and who created the case. A doctor sees only the cases they created; radiologists and admins see every case. You can filter by review status (pending, confirmed, corrected, escalated) and click a case to reopen its report. It shows how the urgency indicator helps a doctor decide which X-ray to look at first.",
   "related": [
    "urgency",
    "review"
@@ -625,7 +625,7 @@
    "what next",
    "how can it be improved"
   ],
-  "a": "Next steps: train and validate on real paired data (e.g. MIMIC-CXR with emergency-department notes); use the full NIH dataset and higher resolution; external validation on another hospital's X-rays; calibrate the urgency thresholds with clinicians; add login, role-based access and audit logs for deployment; and a prospective study comparing doctors with and without the system.",
+  "a": "Next steps: train and validate on real paired data (e.g. MIMIC-CXR with emergency-department notes); use the full NIH dataset and higher resolution; external validation on another hospital's X-rays; calibrate the urgency thresholds with clinicians; connect login to the hospital's single sign-on with two-factor authentication; and a prospective study comparing doctors with and without the system.",
   "related": [
    "limitations",
    "security"
@@ -654,13 +654,22 @@
   "topic": "Technical",
   "q": [
    "login",
+   "how does login work",
+   "how do users log in",
    "authentication",
+   "roles",
+   "what roles are there",
+   "user roles doctor radiologist admin",
+   "who can see which cases",
+   "how are passwords stored",
+   "audit log",
+   "password",
    "privacy",
    "patient data security",
    "accounts",
    "is data secure"
   ],
-  "a": "The prototype runs locally for one user and has no login. Cases are stored on the same computer in a SQLite file. A real deployment would need role-based access (clinician, technician, admin), per-user accountability for reviews, audit logs and encryption, in line with India's Digital Personal Data Protection Act, 2023.",
+  "a": "Every user logs in with their own account. There are three roles: a <b>doctor</b> creates cases and sees only their own; a <b>radiologist</b> sees and reviews every case; an <b>admin</b> also creates, disables and resets accounts and reads the audit log. Passwords are stored only as salted scrypt hashes; 5 wrong passwords lock the account for 15 minutes; a session ends after 30 minutes without activity; the session cookie is HttpOnly and SameSite=Strict, and the database keeps only a hash of each session token. Every login, failed login, case opened, answer changed, review and account change goes into an audit log (without patient names or passwords), and each case records who created it and who last reviewed it. Cases are stored on the same computer in a SQLite file. A hospital deployment would add single sign-on with the hospital login, two-factor authentication, HTTPS and an encrypted database, in line with India's Digital Personal Data Protection Act, 2023.",
   "related": [
    "tech_stack",
    "future"

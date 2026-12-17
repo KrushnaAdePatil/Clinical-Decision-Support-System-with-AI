@@ -2,16 +2,21 @@
 
 Each case keeps the grayscale X-ray (at the model's input size) and the X-ray model's 13 logits, so
 answers can be changed and heatmaps regenerated without the original upload.
+
+Accounts, sessions and the audit log live in the same file (backend/auth.py). Each case records who
+created it (created_by) and who last reviewed it (reviewed_by, reviewed_at).
+Set CDSS_DB to use another database file (the tests do).
 """
 
 import json
+import os
 import sqlite3
 from datetime import datetime
 from pathlib import Path
 
 import numpy as np
 
-DB_PATH = Path(__file__).resolve().parent.parent / "database" / "cases.db"
+DB_PATH = Path(os.environ.get("CDSS_DB") or Path(__file__).resolve().parent.parent / "database" / "cases.db")
 REVIEW_STATUSES = {"pending", "confirmed", "corrected", "escalated"}
 
 
@@ -43,18 +48,24 @@ def init_db():
             lead TEXT, lead_final REAL, triage TEXT,
             review_status TEXT DEFAULT 'pending', clinician_notes TEXT DEFAULT ''
         )""")
+        # Columns added with accounts; older databases get them here (existing cases keep NULL = no owner).
+        have = {r["name"] for r in conn.execute("PRAGMA table_info(cases)")}
+        for col, kind in (("created_by", "INTEGER"), ("reviewed_by", "INTEGER"), ("reviewed_at", "TEXT")):
+            if col not in have:
+                conn.execute(f"ALTER TABLE cases ADD COLUMN {col} {kind}")
 
 
-def save_case(patient: dict, image_name: str, gray: np.ndarray, logits, answers: dict, result: dict) -> tuple:
+def save_case(patient: dict, image_name: str, gray: np.ndarray, logits, answers: dict, result: dict,
+              created_by: int | None = None) -> tuple:
     with _connect() as conn:
         cur = conn.execute(
             """INSERT INTO cases (created_at, patient_name, patient_age, patient_sex, history, image_name,
-                                  gray, image_logits, answers, result, lead, lead_final, triage)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                                  gray, image_logits, answers, result, lead, lead_final, triage, created_by)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
             (datetime.now().isoformat(timespec="seconds"), patient.get("name"), patient.get("age"),
              patient.get("sex"), patient.get("history"), image_name, gray.astype(np.uint8).tobytes(),
              json.dumps([float(v) for v in logits]), json.dumps(answers), json.dumps(result),
-             _lead(result)["key"], _lead(result)["final"], result["triage"]["level"]))
+             _lead(result)["key"], _lead(result)["final"], result["triage"]["level"], created_by))
         case_id = cur.lastrowid
         case_ref = f"CX-{1000 + case_id}"
         conn.execute("UPDATE cases SET case_ref = ? WHERE id = ?", (case_ref, case_id))
@@ -83,16 +94,20 @@ def get_case(case_id: int):
     return case
 
 
-def list_cases(limit=200):
+def list_cases(limit=200, owner_id: int | None = None):
+    """Newest first. owner_id: only that user's cases (doctors); None: all cases."""
+    where, args = ("WHERE c.created_by = ?", (owner_id,)) if owner_id is not None else ("", ())
     with _connect() as conn:
         rows = conn.execute(
-            """SELECT id, case_ref, created_at, patient_name, patient_age, patient_sex, image_name,
-                      lead, lead_final, triage, review_status FROM cases ORDER BY id DESC LIMIT ?""", (limit,)).fetchall()
+            f"""SELECT c.id, c.case_ref, c.created_at, c.patient_name, c.patient_age, c.patient_sex, c.image_name,
+                       c.lead, c.lead_final, c.triage, c.review_status, c.created_by, u.full_name AS created_by_name
+                FROM cases c LEFT JOIN users u ON u.id = c.created_by {where}
+                ORDER BY c.id DESC LIMIT ?""", (*args, limit)).fetchall()
     return [dict(r) for r in rows]
 
 
-def update_review(case_id: int, status: str, notes: str) -> bool:
+def update_review(case_id: int, status: str, notes: str, reviewer_id: int | None = None) -> bool:
     with _connect() as conn:
-        cur = conn.execute("UPDATE cases SET review_status = ?, clinician_notes = ? WHERE id = ?",
-                           (status, notes, case_id))
+        cur = conn.execute("UPDATE cases SET review_status = ?, clinician_notes = ?, reviewed_by = ?, reviewed_at = ? "
+                           "WHERE id = ?", (status, notes, reviewer_id, datetime.now().isoformat(timespec="seconds"), case_id))
     return cur.rowcount > 0
