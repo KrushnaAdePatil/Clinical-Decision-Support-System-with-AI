@@ -12,7 +12,11 @@
   <div id="app-header"></div>
   <main class="main">
     <div class="page-head">
-      <div><div class="eyebrow">Method, in plain words</div><h1>How it works</h1></div>
+      <div>
+        <div class="eyebrow">Clinical methodology &amp; explainability</div>
+        <h1>How It Works</h1>
+        <p class="page-sub">Plain-language overview of the dataset splits, DenseNet-121 X-ray model, symptom fusion, visual explanations, urgency rules, and known limitations.</p>
+      </div>
     </div>
     <div class="card prose">
   <div class="pipeline">
@@ -23,34 +27,46 @@
     <div class="pipe"><span class="eyebrow">05</span><b>Decide</b><small>urgency · suggested tests · review</small></div>
   </div>
 
-  
+  <nav class="toc" aria-label="Method sections">
+    <a href="#sec-data">1. Data</a>
+    <a href="#sec-xray">2. X-ray model</a>
+    <a href="#sec-symptoms">3. Symptoms</a>
+    <a href="#sec-fusion">4. Fusion</a>
+    <a href="#sec-explain">5. Explainability</a>
+    <a href="#sec-question">6. Next question</a>
+    <a href="#sec-urgency">7. Urgency</a>
+    <a href="#sec-tests">8. Suggested tests</a>
+    <a href="#sec-normal">9. Normal check</a>
+    <a href="#sec-chatbot">10. Guide chatbot</a>
+    <a href="#sec-limits">Limitations</a>
+  </nav>
 
-  <h2>1. Data</h2>
+  <h2 id="sec-data">1. Data</h2>
   <p>NIH ChestX-ray14 images (Kaggle copy): 16,410 frontal chest X-rays labelled with 13 thoracic findings; an image can
     have several. The Kaggle training split is divided <b>by patient</b> into 60% for training the X-ray model, 10% for
     choosing its best epoch and 30% for training the symptom-fusion model. The Kaggle test split (4,572 images, 1,623
     patients) is used only for the final evaluation. No patient appears in more than one part.</p>
 
-  <h2>2. X-ray model</h2>
+  <h2 id="sec-xray">2. X-ray model</h2>
   <p>DenseNet-121, ImageNet-pretrained, fine-tuned for 13 independent sigmoid outputs. Two copies are trained, one on 224×224 and one on 320×320 images, and the
     app averages their scores (an <b>ensemble</b>: validation macro AUROC 0.745 alone → 0.758 together). Grad-CAM and LIME explain
     the 224×224 model. We also tried
     ResNet-18 and DenseNet-121 pretrained on other chest X-ray collections (CheXpert, MIMIC-CXR); ImageNet pre-training
     validated best on this data, consistent with published findings that chest X-ray models transfer poorly between hospitals.</p>
 
-  <h2>3. Symptoms (simulated cohort)</h2>
+  <h2 id="sec-symptoms">3. Symptoms (simulated cohort)</h2>
   <p>The NIH data has no symptoms, so each image receives a <b>simulated</b> symptom profile generated from its true
     labels with a noisy-OR model: every disease independently causes each symptom with probability P(symptom | disease),
     and every symptom also has a background rate. 15% of answers are randomly "unknown". The table was calibrated so
     that symptoms alone are a weaker signal than the X-ray. Results therefore show that the fusion method works; they
     are not evidence of clinical accuracy on real patients.</p>
 
-  <h2>4. Fusion</h2>
+  <h2 id="sec-fusion">4. Fusion</h2>
   <p>For each disease, a logistic regression combines the X-ray model's 13 outputs with 17 symptom answers
     (+1 yes, −1 no, 0 unknown). In log-odds it is "X-ray evidence + symptom evidence". A small neural network
     performed the same in cross-validation, so the simpler, exactly explainable linear model was kept.</p>
 
-  <h2>5. Explainability: three methods, three questions</h2>
+  <h2 id="sec-explain">5. Explainability: three methods, three questions</h2>
   <ul>
     <li><b>Grad-CAM</b> (Selvaraju et al., 2017), gradients, X-ray model: <i>where did the model look?</i> Feature maps of the
       last convolutional block are weighted by the gradient of the selected disease's score.</li>
@@ -59,29 +75,29 @@
       regression gives each region a supporting (green) or contradicting (red) weight. Its R² shows how faithful the
       explanation is.</li>
     <li><b>SHAP</b> (Lundberg &amp; Lee, 2017), game theory, fusion model: <i>how much did the X-ray and each symptom contribute?</i>
-      Because the fusion model is linear, SHAP values are exact: φ<sub>i</sub> = w<sub>i</sub>(x<sub>i</sub> − E[x<sub>i</sub>]),
+      Because the fusion model is linear, SHAP values are exact: <code class="formula">φ<sub>i</sub> = w<sub>i</sub>(x<sub>i</sub> − E[x<sub>i</sub>])</code>,
       relative to an average patient, and they add up exactly to the final score.</li>
     <li>Also shown: X-ray-only versus final score for every disease, and each answer's effect in percentage points.</li>
   </ul>
 
-  <h2>6. Next best question</h2>
+  <h2 id="sec-question">6. Next best question</h2>
   <p>The top three diseases' probabilities are normalised into a distribution over "which is the lead diagnosis";
     its Shannon entropy measures uncertainty. For every unanswered question the system estimates P(yes) from the symptom
-    model, re-runs the fusion for yes and for no, and computes the expected information gain
-    IG = H(now) − [P(yes)·H(yes) + P(no)·H(no)]. It recommends the question with the largest gain.</p>
+    model, re-runs the fusion for yes and for no, and computes the expected information gain:
+    <code class="formula">IG = H(now) − [P(yes)·H(yes) + P(no)·H(no)]</code>. It recommends the question with the largest gain.</p>
 
-  <h2>7. Urgency indicator (rule-based)</h2>
+  <h2 id="sec-urgency">7. Urgency indicator (rule-based)</h2>
   <p>The dataset has no severity labels, so severity cannot be learned. Instead a transparent rule set estimates how
     soon a clinician should look: each disease has a danger tier (e.g. pneumothorax and edema can be emergencies),
     probabilities above set thresholds raise the level, and red-flag combinations (e.g. sudden chest pain with
     breathlessness) raise it directly. Every rule that fires is shown. Thresholds are prototype settings, not validated cut-offs.</p>
 
-  <h2>8. Suggested tests</h2>
+  <h2 id="sec-tests">8. Suggested tests</h2>
   <p>When the top suspects are within 10 percentage points, the system suggests tests that <b>tell those specific
     diseases apart</b> (e.g. NT-proBNP for pneumonia vs edema, CT for mass vs nodule). Otherwise it lists the first-line
     workup for the leading finding. Pairings follow common guideline practice and are suggestions for a clinician.</p>
 
-  <h2>9. Normal or abnormal?</h2>
+  <h2 id="sec-normal">9. Normal or abnormal?</h2>
   <p>The 13-disease data has no normal X-rays, so a separate check was added: 7,465 NIH "No Finding" X-rays train a
     logistic regression on the (unchanged, frozen) X-ray model's 1,024 pooled image features, and symptoms are combined with
     it like the disease scores (healthy patients only get background symptoms in the simulator). The test set compares normal
@@ -92,18 +108,20 @@
     20% of normal X-rays get that call and 5% of abnormal ones are wrongly called
     normal. A "normal" call never lowers the urgency level.</p>
 
-  <h2>10. Project guide chatbot</h2>
+  <h2 id="sec-chatbot">10. Project guide chatbot</h2>
   <p>The "Ask the guide" button answers questions about the project from a curated knowledge base (TF-IDF retrieval with word
     and character n-grams), quoting the live evaluation numbers. It works offline and cannot invent answers; on a case report
     it also explains that case from its actual result.</p>
 
-  <h2>Limitations</h2>
-  <ul>
-    <li>Symptoms are simulated; real paired X-ray and symptom data (e.g. MIMIC-CXR with emergency department notes) is future work.</li>
-    <li>The normal-X-ray check is cautious and imperfect (NIH "No Finding" labels are noisy); most healthy X-rays are shown as uncertain rather than normal.</li>
-    <li>NIH labels were text-mined from radiology reports and are noisy; pneumonia, consolidation and infiltration overlap heavily.</li>
-    <li>Performance on X-rays from other hospitals, phone photos or children is likely lower than on the test set.</li>
-  </ul>
+  <section class="limits-box" aria-labelledby="sec-limits">
+    <h2 id="sec-limits">Limitations</h2>
+    <ul>
+      <li>Symptoms are simulated; real paired X-ray and symptom data (e.g. MIMIC-CXR with emergency department notes) is future work.</li>
+      <li>The normal-X-ray check is cautious and imperfect (NIH "No Finding" labels are noisy); most healthy X-rays are shown as uncertain rather than normal.</li>
+      <li>NIH labels were text-mined from radiology reports and are noisy; pneumonia, consolidation and infiltration overlap heavily.</li>
+      <li>Performance on X-rays from other hospitals, phone photos or children is likely lower than on the test set.</li>
+    </ul>
+  </section>
 </div>
   </main>
 </body>

@@ -13,7 +13,16 @@
   <main class="main">
     <!-- Accounts and audit log, admins only: js/pages/admin.js -->
     <div class="page-head">
-      <div><div class="eyebrow">Administrator</div><h1>Accounts and audit log</h1></div>
+      <div>
+        <div class="eyebrow">Administrator · accounts and access</div>
+        <h1>Accounts &amp; Audit Log</h1>
+        <p class="page-sub">Create staff accounts, change roles, reset passwords and see who did what. Administrators never see patient cases.</p>
+      </div>
+    </div>
+    <div class="reading-guide" aria-label="Role definitions">
+      <div><b>Doctor</b><span>Creates cases, answers the symptom questions, sees and reviews their own cases.</span></div>
+      <div><b>Radiologist</b><span>Sees every doctor's cases and confirms, corrects or escalates the AI's result.</span></div>
+      <div><b>Admin</b><span>Manages accounts and reads the audit log; no access to patient cases.</span></div>
     </div>
 
     <div class="card">
@@ -25,18 +34,17 @@
         <button class="btn btn-primary" type="submit">Create account</button>
       </form>
       <div id="newUserMsg"></div>
-      <p class="hint">A temporary password is generated and shown once. Give it to the person; they must choose their own at first login.
-        <b>Doctor</b>: creates cases, answers the questions, sees and reviews their own cases ·
-        <b>Radiologist</b>: sees all cases and confirms, corrects or escalates them ·
-        <b>Admin</b>: manages accounts and reads the audit log; no access to patient cases.</p>
+      <p class="hint">A temporary password is generated and shown once. Give it to the person; they must choose their own at first login.</p>
     </div>
 
     <div class="card">
       <div class="card-head"><h2>Accounts</h2><span class="meta-line" id="usersMsg"></span></div>
+      <div class="table-wrap">
       <table>
         <thead><tr><th>Name</th><th>Username</th><th>Role</th><th>Status</th><th>Last login</th><th></th></tr></thead>
         <tbody id="userRows"><tr><td colspan="6" class="muted"><span class="spinner"></span>Loading…</td></tr></tbody>
       </table>
+      </div>
     </div>
 
     <div class="card">
@@ -53,10 +61,12 @@
           <button class="btn" id="auditRefresh">Refresh</button>
         </div>
       </div>
+      <div class="table-wrap">
       <table>
         <thead><tr><th>Time (UTC)</th><th>User</th><th>Action</th><th>Case</th><th>Detail</th><th>IP</th></tr></thead>
         <tbody id="auditRows"><tr><td colspan="6" class="muted"><span class="spinner"></span>Loading…</td></tr></tbody>
       </table>
+      </div>
       <p class="hint">Who did what and when. Patient names and passwords are never written here.</p>
     </div>
   </main>

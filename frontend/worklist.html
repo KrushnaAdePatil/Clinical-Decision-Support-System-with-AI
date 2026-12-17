@@ -12,16 +12,24 @@
   <div id="app-header"></div>
   <main class="main">
     <div class="page-head">
-      <div><div class="eyebrow">Saved cases · most urgent first</div><h1>Worklist</h1></div>
+      <div>
+        <div class="eyebrow">Saved cases · sorted by urgency, then most recent</div>
+        <h1>Patient Case Worklist</h1>
+        <p class="page-sub">Filter cases by clinician review status or click any row to open its full decision report and explanations.</p>
+      </div>
       <a class="btn btn-primary" href="index.html" id="newCaseBtn" hidden>+ New case</a>
     </div>
     <div class="card">
-      <div class="card-head"><div class="filters" id="filters"></div>
-        <span class="hint" style="margin:0"><span id="scopeNote"></span> Click a case to open its report.</span></div>
-      <table>
-        <thead><tr><th>Urgency</th><th>Case</th><th>Most likely</th><th>Patient</th><th>Date</th><th>Review</th><th>Created by</th><th>Image</th></tr></thead>
-        <tbody id="caseRows"><tr><td colspan="8" class="muted"><span class="spinner"></span>Loading…</td></tr></tbody>
-      </table>
+      <div class="card-head">
+        <div class="filters" id="filters"></div>
+        <span class="hint worklist-note"><span id="scopeNote"></span> Stored locally in <code>database/cases.db</code>. Click any case row to open its report.</span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Urgency</th><th>Case</th><th>Most likely</th><th>Patient</th><th>Date</th><th>Review</th><th>Created by</th><th>Image</th></tr></thead>
+          <tbody id="caseRows"><tr><td colspan="8" class="muted"><span class="spinner"></span>Loading…</td></tr></tbody>
+        </table>
+      </div>
     </div>
   </main>
   <script type="module" src="js/pages/worklist.js"></script>
