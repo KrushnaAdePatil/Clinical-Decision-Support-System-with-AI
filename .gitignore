@@ -30,3 +30,6 @@ Thumbs.db
 *.log
 .env
 backups/
+
+# Public demo (scripts/go_live.sh)
+logs/
