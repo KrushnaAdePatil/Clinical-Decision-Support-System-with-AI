@@ -87,7 +87,36 @@ function showChange(forced, user) {
   });
 }
 
+// Browsers that opened the app before login existed may still hold old copies of the scripts (they were then
+// served without Cache-Control and kept for a while). Every page goes through this login page first, so here
+// we re-download every file into the browser cache once (cache: "reload") and reload: no hard refresh needed.
+const ASSETS_VERSION = "2026-12-18-auth";
+const ASSETS = ["css/style.css", "js/api.js", "js/config.js", "js/layout.js", "js/util.js",
+  ...["admin", "evaluation", "login", "monitoring", "workflow", "worklist"].map((n) => `js/pages/${n}.js`),
+  ...["first-read", "intake", "questions", "report"].map((n) => `js/screens/${n}.js`),
+  ...["answer-effects", "chat-widget", "explain-panel", "ranking", "review", "shap", "stepper", "symptom-form", "tests",
+    "xray-input"].map((n) => `js/components/${n}.js`),
+  "index.html", "worklist.html", "evaluation.html", "method.html", "admin.html", "monitoring.html", "login.html"];
+
+async function refreshOldFiles() {
+  const stale = typeof api.authStatus !== "function"; // this page loaded an old api.js
+  if (!stale && localStorage.getItem("cdss-assets") === ASSETS_VERSION) return false;
+  if (stale && sessionStorage.getItem("cdss-refreshed")) return false; // tried once already: avoid a reload loop
+  await Promise.all(ASSETS.map((f) => fetch(f, { cache: "reload", credentials: "include", redirect: "manual" }).catch(() => null)));
+  localStorage.setItem("cdss-assets", ASSETS_VERSION);
+  if (!stale) return false;
+  sessionStorage.setItem("cdss-refreshed", "1");
+  location.reload();
+  return true;
+}
+
 (async () => {
+  if (await refreshOldFiles()) return;
+  if (typeof api.authStatus !== "function") {
+    card.innerHTML = '<div class="error">Your browser is still using old files of this app. Press <b>Ctrl + Shift + R</b> to reload them.</div>';
+    return;
+  }
+  sessionStorage.removeItem("cdss-refreshed");
   let status;
   try {
     status = await api.authStatus();
