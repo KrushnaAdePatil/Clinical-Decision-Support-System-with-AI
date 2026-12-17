@@ -70,6 +70,22 @@
       <p class="hint">Who did what and when. Patient names and passwords are never written here.</p>
     </div>
   </main>
+
+  <dialog id="editDialog" class="dialog" aria-labelledby="editTitle">
+    <form id="editForm" method="dialog" novalidate>
+      <div class="dialog-head">
+        <div><span class="eyebrow">Edit account</span><h2 id="editTitle"></h2><div class="meta-line" id="editMeta"></div></div>
+        <button class="btn btn-ghost btn-sm" type="button" onclick="this.closest('dialog').close()" aria-label="Close">✕</button>
+      </div>
+      <div id="editFields"></div>
+      <div id="editMsg"></div>
+      <div class="actions">
+        <span class="hint" style="margin:0">Username and role are changed in the table. Every change is written to the audit log.</span>
+        <span class="right"><button class="btn btn-ghost" type="button" onclick="this.closest('dialog').close()">Cancel</button>
+          <button class="btn btn-primary" id="editSave" type="submit">Save changes</button></span>
+      </div>
+    </form>
+  </dialog>
   <script type="module" src="js/pages/admin.js"></script>
 </body>
 </html>

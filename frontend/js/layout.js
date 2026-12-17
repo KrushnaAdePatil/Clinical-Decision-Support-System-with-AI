@@ -76,9 +76,10 @@ async function showUser() {
     h.hidden = ![...document.querySelectorAll(`nav a[data-sec="${h.dataset.section}"]`)].some((a) => !a.hidden);
   });
   const initials = u.full_name.replace(/^(dr\.?|prof\.?)\s+/i, "").split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase();
-  box.innerHTML = `<span class="avatar">${esc(initials)}</span>
-    <span class="user-name"><span>${esc(u.full_name)}</span><span class="user-role">${esc(u.role)}</span></span>
-    <div class="user-links"><a class="btn btn-ghost btn-sm" href="login.html?change=1&voluntary=1" title="Change password">Password</a>
+  const onProfile = (location.pathname.split("/").pop() || "") === "profile.html";
+  box.innerHTML = `<a class="user-card ${onProfile ? "active" : ""}" href="profile.html" title="My profile"><span class="avatar">${esc(initials)}</span>
+    <span class="user-name"><span>${esc(u.full_name)}</span><span class="user-role">${esc(u.role)}</span></span></a>
+    <div class="user-links"><a class="btn btn-ghost btn-sm" href="profile.html">Profile</a>
     <button class="btn btn-ghost btn-sm" id="logout">Log out</button></div>`;
   document.getElementById("logout").addEventListener("click", async () => {
     try { await api.logout(); } finally { location.href = "login.html?bye=1"; }

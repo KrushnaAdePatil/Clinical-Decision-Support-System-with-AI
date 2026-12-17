@@ -47,13 +47,16 @@ Implemented in `backend/auth.py`; tables `users`, `sessions` and `audit_log` in 
 | POST | `/api/auth/logout` | logged in | – | `{ok}` |
 | GET | `/api/auth/me` | logged in | – | `{user}` |
 | POST | `/api/auth/password` | logged in | `{old_password, new_password}` | `{user}`; ends the user's other sessions |
+| PATCH | `/api/auth/profile` | logged in | any of `{hospital, department, experience_years, age, gender, email, phone}` | `{user}`; your own details. Name and `registration_no` are admin-only (400) |
 | GET | `/api/admin/users` | admin | – | `{users: [...], roles}` |
 | POST | `/api/admin/users` | admin | `{username, full_name, role}` | `{user, temporary_password}` (shown once) |
-| PATCH | `/api/admin/users/{id}` | admin | any of `{role, active, full_name}` | `{user}`; disabling ends the user's sessions |
+| PATCH | `/api/admin/users/{id}` | admin | any of `{role, active, full_name, profile: {...every profile field}}` | `{user}`; disabling ends the user's sessions |
 | POST | `/api/admin/users/{id}/reset-password` | admin | – | `{temporary_password}`; unlocks and logs the user out |
 | GET | `/api/admin/audit?limit=&action=&username=` | admin | – | `{entries: [{at, user_id, username, action, case_id, detail, ip}]}`, newest first |
 
-`user` is `{id, username, full_name, role, active, must_change_password, created_at, last_login}`; the password hash
+`user` is `{id, username, full_name, role, active, must_change_password, created_at, last_login, profile}`; `profile` is
+`{hospital, department, registration_no, experience_years, age, gender, email, phone}` (null when not given; age 18–100,
+experience 0–70, gender female/male/other; the audit log records which profile fields changed, not their values). The password hash
 is never sent; it also carries `permissions` and `home` (the role's start page). Roles and permissions
 (`PERMISSIONS` in `backend/auth.py`):
 

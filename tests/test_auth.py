@@ -122,6 +122,32 @@ def run():
         assert c.get("/api/admin/audit").status_code == 403
         assert c.post("/api/admin/users", json={"username": "z1", "full_name": "Z", "role": "admin"}).status_code == 403
 
+    # --- profiles: the admin edits everything, staff edit their own details except name and registration number
+    full = {"hospital": "City Hospital", "department": "Radiology", "registration_no": "MMC 2014/05/1234",
+            "experience_years": "12", "age": "41", "gender": "Female", "email": "Asha.Rao@City.org", "phone": "+91 98765 43210"}
+    u = ok(admin.patch(f"/api/admin/users/{doc_a_id}", json={"full_name": "Dr Asha Rao", "profile": full}))["user"]
+    assert u["full_name"] == "Dr Asha Rao" and u["profile"]["experience_years"] == 12 and u["profile"]["age"] == 41
+    assert u["profile"]["gender"] == "female" and u["profile"]["email"] == "asha.rao@city.org"
+    me_ = ok(doc_a.get("/api/auth/me"))["user"]
+    assert me_["profile"]["registration_no"] == "MMC 2014/05/1234" and "password_hash" not in me_
+    u = ok(doc_a.patch("/api/auth/profile", json={"phone": "022-2345-6789", "department": "Pulmonology", "email": ""}))["user"]
+    assert u["profile"]["phone"] == "022-2345-6789" and u["profile"]["department"] == "Pulmonology" and u["profile"]["email"] is None
+    for field in ("registration_no", "full_name", "role"):  # admin-only, or not a profile field at all
+        assert doc_a.patch("/api/auth/profile", json={field: "x"}).status_code == 400, field
+    for bad in ({"age": "12"}, {"age": "abc"}, {"experience_years": "90"}, {"gender": "robot"},
+                {"email": "not-an-email"}, {"phone": "12"}, {"hospital": "x" * 200}):
+        assert doc_a.patch("/api/auth/profile", json=bad).status_code == 400, bad
+    assert admin.patch(f"/api/admin/users/{doc_a_id}", json={"profile": {"registration_no": "bad;drop"}}).status_code == 400
+    assert rad.patch(f"/api/admin/users/{doc_a_id}", json={"profile": {"hospital": "x"}}).status_code == 403
+    assert nb.patch("/api/auth/profile", json={"phone": "+91 98765 43210"}).json()["code"] == "password_change_required"
+    for c, home_page in ((doc_a, "index.html"), (rad, "worklist.html"), (admin, "admin.html")):
+        assert c.get("/profile.html", follow_redirects=False).status_code == 200, home_page
+    names = {x["username"]: x for x in ok(admin.get("/api/admin/users"))["users"]}
+    assert names["dr.a"]["profile"]["hospital"] == "City Hospital"
+    log = " ".join(e["detail"] or "" for e in ok(admin.get("/api/admin/audit?limit=20"))["entries"])
+    assert "profile: " in log and "fields: " in log and "98765" not in log and "city.org" not in log  # field names only
+    ok(admin.patch(f"/api/admin/users/{doc_a_id}", json={"full_name": "Dr.A"}))  # later checks use the original name
+
     # --- case ownership
     case_a = new_case(doc_a)
     case_b = new_case(doc_b)

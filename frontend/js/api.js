@@ -138,7 +138,14 @@ export const listUsers = () => request("/api/admin/users");
 /** Admin: create an account. Returns {user, temporary_password}. */
 export const createUser = (username, full_name, role) => request("/api/admin/users", json({ username, full_name, role }));
 
-/** Admin: change {role, active, full_name} of an account. Returns {user}. */
+/** Your own account, with its profile. Returns {user}. */
+export const getMe = () => request("/api/auth/me");
+
+/** Change your own profile fields ({hospital, email, ...}; not name or registration number). Returns {user}. */
+export const updateProfile = (fields) =>
+  request("/api/auth/profile", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(fields) });
+
+/** Admin: change {role, active, full_name, profile: {...}} of an account. Returns {user}. */
 export const updateUser = (id, changes) =>
   request(`/api/admin/users/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(changes) });
 

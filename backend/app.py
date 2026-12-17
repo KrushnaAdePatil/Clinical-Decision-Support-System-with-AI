@@ -12,6 +12,7 @@ API:    POST /api/assess                 X-ray + patient + answers -> full asses
 Login:  POST /api/auth/login, /api/auth/logout, /api/auth/setup (first admin), /api/auth/password
         GET  /api/auth/status, /api/auth/me
 AI:     GET  /api/ai/monitoring        live AI performance against reviewers' labels (radiologist, admin)
+Profile: PATCH /api/auth/profile       your own profile (not name, role or registration number)
 Admin:  GET/POST /api/admin/users, PATCH /api/admin/users/{id}, POST /api/admin/users/{id}/reset-password,
         GET  /api/admin/audit
 Every /api route except health, auth/status, auth/login and auth/setup needs a logged-in session (backend/auth.py).
@@ -517,6 +518,21 @@ def me(request: Request):
     return {"user": auth.public(_user(request))}
 
 
+@app.patch("/api/auth/profile")
+async def update_my_profile(request: Request):
+    """Every logged-in user edits their own profile (not name, role or registration number)."""
+    user = _user(request)
+    body = await _body(request)
+    if not isinstance(body, dict) or not body:
+        raise HTTPException(400, "Nothing to change.")
+    try:
+        updated = auth.update_profile(user["id"], body)
+    except auth.AuthError as e:
+        raise HTTPException(400, str(e))
+    auth.audit(user, "profile_update", detail="fields: " + ", ".join(sorted(body)), ip=_ip(request))
+    return {"user": updated}
+
+
 @app.post("/api/auth/password")
 async def change_password(request: Request):
     body = await _body(request)
@@ -555,13 +571,19 @@ async def admin_update_user(user_id: int, request: Request):
     admin = _require(request, "users.manage")
     body = await _body(request)
     active = body.get("active")
+    profile = body.get("profile") or {}
+    if not isinstance(profile, dict):
+        raise HTTPException(400, "profile must be an object.")
     try:
         user = auth.update_user(user_id, admin["id"], role=body.get("role"), full_name=body.get("full_name"),
-                                active=None if active is None else bool(active))
+                                active=None if active is None else bool(active), profile=profile)
     except auth.AuthError as e:
         raise HTTPException(400, str(e))
-    changes = ", ".join(f"{k}={body[k]}" for k in ("role", "active", "full_name") if k in body)
-    auth.audit(admin, "user_update", detail=f"{user['username']}: {changes}", ip=_ip(request))
+    # Role, active and name are written in full; for personal details only which fields changed.
+    changes = [f"{k}={body[k]}" for k in ("role", "active", "full_name") if k in body]
+    if profile:
+        changes.append("profile: " + ", ".join(sorted(profile)))
+    auth.audit(admin, "user_update", detail=f"{user['username']}: {'; '.join(changes)}", ip=_ip(request))
     return {"user": user}
 
 

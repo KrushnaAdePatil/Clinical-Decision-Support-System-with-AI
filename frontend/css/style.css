@@ -133,12 +133,11 @@ code { font-family: var(--mono); background: #eef1f2; color: var(--text); paddin
 .sidebar nav a[hidden] { display: none; }
 .user-box {
   border-top: 1px solid var(--line);
-  padding: .85rem 1rem 1rem;
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: .15rem .65rem;
-  align-items: center;
+  padding: .7rem .7rem 1rem;
 }
+.user-card { display: grid; grid-template-columns: auto 1fr; gap: .15rem .65rem; align-items: center; padding: .4rem .35rem; border-radius: var(--r); text-decoration: none; color: inherit; }
+.user-card:hover { background: var(--surface-2); }
+.user-card.active { background: var(--accent-soft); }
 .user-box:empty { display: none; }
 .avatar {
   width: 32px; height: 32px; border-radius: 50%;
@@ -150,7 +149,7 @@ code { font-family: var(--mono); background: #eef1f2; color: var(--text); paddin
 .user-name { font-size: .84rem; font-weight: 500; color: var(--text); line-height: 1.2; display: flex; flex-direction: column; min-width: 0; }
 .user-name > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .user-role { font-size: .74rem; font-weight: 400; color: var(--text-3); text-transform: capitalize; }
-.user-links { grid-column: 1 / -1; display: flex; gap: .4rem; margin-top: .65rem; }
+.user-links { display: flex; gap: .4rem; margin-top: .5rem; padding: 0 .3rem; }
 .user-links .btn { flex: 1; }
 
 .topstrip {
@@ -647,6 +646,25 @@ code.formula { display: inline-block; padding: .1rem .45rem; background: var(--a
 .role-pill { font-size: .74rem; font-weight: 500; padding: .12rem .5rem; border-radius: 4px; border: 1px solid var(--line-2); color: var(--text-2); text-transform: capitalize; }
 .role-pill.admin { color: var(--amber); border-color: var(--amber-line); background: var(--amber-soft); }
 .role-pill.radiologist { color: var(--accent-ink); border-color: #b4cfd6; background: var(--accent-soft); }
+
+/* ------------------------------------------------------------ profile + edit dialog (js/components/profile-form.js) */
+.profile-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 1rem; }
+.profile-grid label { margin-top: .85rem; }
+.profile-grid label .dim { font-weight: 400; font-size: .76rem; }
+input:disabled, select:disabled { background: var(--surface-2); color: var(--text-2); cursor: not-allowed; }
+.profile-layout { display: grid; grid-template-columns: 300px 1fr; gap: 1.5rem; align-items: start; }
+.profile-layout > .card + .card { margin-top: 0; }
+.profile-card { text-align: center; padding-top: 1.8rem; }
+.profile-card h2 { font-family: var(--serif); font-size: 1.4rem; font-weight: 600; margin: .8rem 0 .45rem; }
+.avatar-lg { width: 72px; height: 72px; font-size: 1.4rem; margin: 0 auto; }
+.facts { display: grid; grid-template-columns: auto 1fr; gap: .45rem .9rem; text-align: left; margin-top: 1.3rem; padding-top: 1.1rem; border-top: 1px solid var(--line); font-size: .84rem; }
+.facts dt { color: var(--text-3); }
+.facts dd { color: var(--text); overflow-wrap: anywhere; }
+.dialog { border: 1px solid var(--line-2); border-radius: var(--r-lg); padding: 1.4rem 1.5rem 1.2rem; width: min(680px, calc(100vw - 2rem)); margin: auto; color: var(--text); box-shadow: 0 24px 60px rgba(18, 22, 25, .25); }
+.dialog::backdrop { background: rgba(12, 15, 18, .45); }
+.dialog-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; padding-bottom: .9rem; border-bottom: 1px solid var(--line); }
+.dialog-head h2 { font-family: var(--serif); font-size: 1.45rem; font-weight: 600; margin: .1rem 0 .15rem; }
+@media (max-width: 760px) { .profile-grid, .profile-layout { grid-template-columns: 1fr; } }
 
 /* ------------------------------------------------------------ chatbot (js/components/chat-widget.js) */
 .chat { position: fixed; right: 1.1rem; bottom: 1.1rem; z-index: 50; }

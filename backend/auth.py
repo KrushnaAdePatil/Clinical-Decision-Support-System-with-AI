@@ -12,7 +12,12 @@ Roles       doctor       creates cases, answers the questions, sees and reviews 
             The PERMISSIONS table below is the single source of these rules; every route checks it.
 Lockout     MAX_FAILED wrong passwords in a row lock the account for LOCK_MINUTES.
 First run   while there are no accounts, the login page offers to create the first admin (setup_first_admin).
+Profile     hospital, age, gender, years of experience, email, phone, medical registration number and department
+            (PROFILE_FIELDS). The admin edits every field; staff edit their own except name and registration
+            number (SELF_EDITABLE), which identify them professionally.
 """
+
+import re
 
 import base64
 import hashlib
@@ -26,15 +31,28 @@ ROLES = ("doctor", "radiologist", "admin")
 # Where each role lands after login, and the pages it may open (evaluation and method pages hold no patient data).
 HOME_PAGE = {"doctor": "index.html", "radiologist": "worklist.html", "admin": "admin.html"}
 PAGES = {
-    "doctor": {"index.html", "worklist.html", "method.html"},
-    "radiologist": {"index.html", "worklist.html", "monitoring.html", "method.html"},  # index: open a case
-    "admin": {"admin.html", "monitoring.html", "method.html"},
+    "doctor": {"index.html", "worklist.html", "method.html", "profile.html"},
+    "radiologist": {"index.html", "worklist.html", "monitoring.html", "method.html", "profile.html"},  # index: open a case
+    "admin": {"admin.html", "monitoring.html", "method.html", "profile.html"},
 }
 PERMISSIONS = {
     "doctor": {"case.create", "case.answer", "case.review", "case.read_own"},
     "radiologist": {"case.read_all", "case.review", "ai.monitor"},
     "admin": {"users.manage", "audit.read", "ai.monitor"},  # AI monitoring shows counts only, no patient data
 }
+# Profile fields: column -> (label, SQL type). Name (full_name) and username are separate columns.
+PROFILE_FIELDS = {
+    "hospital": ("Hospital", "TEXT"),
+    "department": ("Department", "TEXT"),
+    "registration_no": ("Medical registration number", "TEXT"),
+    "experience_years": ("Years of experience", "INTEGER"),
+    "age": ("Age", "INTEGER"),
+    "gender": ("Gender", "TEXT"),
+    "email": ("Email", "TEXT"),
+    "phone": ("Phone", "TEXT"),
+}
+SELF_EDITABLE = {"hospital", "department", "experience_years", "age", "gender", "email", "phone"}
+GENDERS = ("female", "male", "other")
 SESSION_COOKIE = "cdss_session"
 IDLE_MINUTES = 30
 MAX_HOURS = 12
@@ -96,7 +114,60 @@ def public(user: dict | None) -> dict | None:
     return {"id": user["id"], "username": user["username"], "full_name": user["full_name"], "role": user["role"],
             "active": bool(user["active"]), "must_change_password": bool(user["must_change"]),
             "created_at": user["created_at"], "last_login": user["last_login"],
-            "permissions": sorted(PERMISSIONS.get(user["role"], ())), "home": HOME_PAGE.get(user["role"], "index.html")}
+            "permissions": sorted(PERMISSIONS.get(user["role"], ())), "home": HOME_PAGE.get(user["role"], "index.html"),
+            "profile": {k: user.get(k) for k in PROFILE_FIELDS}}
+
+
+def _clean_profile(fields: dict) -> dict:
+    """Check and normalise profile values; empty means "not given" (stored as NULL). Unknown keys are refused."""
+    out = {}
+    for key, raw in fields.items():
+        if key not in PROFILE_FIELDS:
+            raise AuthError(f"Unknown profile field: {key}.")
+        label = PROFILE_FIELDS[key][0]
+        value = " ".join(str(raw).split()) if raw is not None else ""
+        if value == "":
+            out[key] = None
+            continue
+        if key in ("age", "experience_years"):
+            lo, hi = (18, 100) if key == "age" else (0, 70)
+            if not value.isdigit() or not lo <= int(value) <= hi:
+                raise AuthError(f"{label} must be a whole number from {lo} to {hi}.")
+            value = int(value)
+        elif key == "gender":
+            value = value.lower()
+            if value not in GENDERS:
+                raise AuthError("Gender must be female, male or other.")
+        elif key == "email":
+            value = value.lower()
+            if len(value) > 120 or not re.fullmatch(r"[^@\s]+@[^@\s]+\.[a-z]{2,}", value):
+                raise AuthError("Email address is not valid.")
+        elif key == "phone":
+            if not re.fullmatch(r"\+?[0-9][0-9 ()-]{6,19}", value) or sum(c.isdigit() for c in value) < 7:
+                raise AuthError("Phone number must have 7 to 15 digits (a leading + and spaces or dashes are fine).")
+        elif key == "registration_no":
+            if len(value) > 40 or not re.fullmatch(r"[A-Za-z0-9/ .-]+", value):
+                raise AuthError("Medical registration number: up to 40 letters, digits, / . or -.")
+        elif len(value) > 120:
+            raise AuthError(f"{label} is too long (at most 120 characters).")
+        out[key] = value
+    return out
+
+
+def _save_profile(conn, user_id: int, fields: dict):
+    for key, value in fields.items():  # keys are checked against PROFILE_FIELDS, so they are safe column names
+        conn.execute(f"UPDATE users SET {key} = ? WHERE id = ?", (value, user_id))
+
+
+def update_profile(user_id: int, fields: dict) -> dict:
+    """A doctor or radiologist (or admin) edits their own profile; name and registration number are admin-only."""
+    locked = set(fields) - SELF_EDITABLE
+    if locked:
+        raise AuthError("Only an administrator can change: " + ", ".join(PROFILE_FIELDS.get(k, (k,))[0] for k in sorted(locked)) + ".")
+    clean = _clean_profile(fields)
+    with _connect() as conn:
+        _save_profile(conn, user_id, clean)
+    return public(get_user(user_id))
 
 
 def _clean_username(username) -> str:
@@ -164,6 +235,10 @@ def init_db():
             detail TEXT,
             ip TEXT
         )""")
+        have = {r[1] for r in conn.execute("PRAGMA table_info(users)")}
+        for col, (_, kind) in PROFILE_FIELDS.items():  # added to existing databases; old accounts keep working
+            if col not in have:
+                conn.execute(f"ALTER TABLE users ADD COLUMN {col} {kind}")
         conn.execute("CREATE INDEX IF NOT EXISTS idx_audit_at ON audit_log(at)")
         conn.execute("CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id)")
 
@@ -228,11 +303,12 @@ def _active_admins(conn, excluding=None) -> int:
                         (excluding or -1,)).fetchone()[0]
 
 
-def update_user(user_id: int, by_user_id: int, role=None, active=None, full_name=None) -> dict:
-    """Admin changes another account's role, name or active flag."""
+def update_user(user_id: int, by_user_id: int, role=None, active=None, full_name=None, profile=None) -> dict:
+    """Admin changes an account's role, name, active flag or any profile field."""
     user = get_user(user_id)
     if user is None:
         raise AuthError("No such user.")
+    profile = _clean_profile(profile or {})
     with _connect() as conn:
         removes_admin = user["role"] == "admin" and user["active"] and (
             (role is not None and role != "admin") or active is False)
@@ -250,6 +326,7 @@ def update_user(user_id: int, by_user_id: int, role=None, active=None, full_name
             conn.execute("UPDATE users SET active = ? WHERE id = ?", (int(bool(active)), user_id))
             if not active:
                 conn.execute("DELETE FROM sessions WHERE user_id = ?", (user_id,))
+        _save_profile(conn, user_id, profile)
     return public(get_user(user_id))
 
 

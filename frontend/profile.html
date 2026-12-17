@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>My profile · Chest X-ray + Symptom Decision Support</title>
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="icon" href="img/mark.svg" type="image/svg+xml">
+  <script type="module" src="js/layout.js"></script>
+</head>
+<body>
+  <div id="app-header"></div>
+  <main class="main">
+    <!-- Your own account details, every role: js/pages/profile.js -->
+    <div class="page-head">
+      <div>
+        <span class="eyebrow">Account</span>
+        <h1>My profile</h1>
+        <p class="page-sub">Your professional details, shown to administrators. Name and medical registration number are set by the administrator.</p>
+      </div>
+    </div>
+    <div class="profile-layout">
+      <aside class="card profile-card" id="idCard"><span class="spinner"></span>Loading…</aside>
+      <form class="card" id="profileForm" novalidate>
+        <h2>Details</h2>
+        <div id="fields"></div>
+        <div id="msg"></div>
+        <div class="actions">
+          <a class="btn btn-ghost" href="login.html?change=1&voluntary=1">Change password</a>
+          <span class="right"><button class="btn btn-primary" id="save" type="submit">Save changes</button></span>
+        </div>
+      </form>
+    </div>
+  </main>
+  <script type="module" src="js/pages/profile.js"></script>
+</body>
+</html>

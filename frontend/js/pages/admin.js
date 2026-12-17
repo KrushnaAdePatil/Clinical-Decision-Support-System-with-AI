@@ -2,6 +2,7 @@
 // The backend refuses all of this for non-admins (403); this page is only linked for admins.
 import * as api from "../api.js";
 import { esc } from "../util.js";
+import * as profileForm from "../components/profile-form.js";
 
 const $ = (id) => document.getElementById(id);
 let me = null;
@@ -16,18 +17,22 @@ async function loadUsers() {
   const data = await api.listUsers();
   roles = data.roles;
   $("userRows").innerHTML = data.users.map((u) => `<tr class="${u.active ? "" : "inactive"}" data-id="${u.id}">
-    <td><b>${esc(u.full_name)}</b>${u.id === me?.id ? ' <span class="dim">(you)</span>' : ""}</td>
+    <td><b>${esc(u.full_name)}</b>${u.id === me?.id ? ' <span class="dim">(you)</span>' : ""}
+      ${profileForm.summary(u) ? `<div class="dim" style="font-size:.78rem">${profileForm.summary(u)}</div>` : ""}</td>
     <td>${esc(u.username)}</td>
     <td><select class="inline" data-act="role">${roles.map((r) => `<option ${r === u.role ? "selected" : ""}>${r}</option>`).join("")}</select></td>
     <td>${u.active ? (u.must_change_password ? '<span class="dim">temporary password</span>' : "active") : "disabled"}</td>
     <td class="dim">${when(u.last_login)}</td>
     <td style="text-align:right;white-space:nowrap">
+      <button class="btn btn-sm" data-act="edit">Edit</button>
       <button class="btn btn-sm" data-act="reset">Reset password</button>
       <button class="btn btn-sm" data-act="toggle">${u.active ? "Disable" : "Enable"}</button></td></tr>`).join("");
 
+  const byId = Object.fromEntries(data.users.map((u) => [u.id, u]));
   $("userRows").querySelectorAll("tr[data-id]").forEach((tr) => {
     const id = Number(tr.dataset.id);
     const name = tr.querySelector("b").textContent;
+    tr.querySelector('[data-act="edit"]').addEventListener("click", () => openEditor(byId[id]));
     tr.querySelector('[data-act="role"]').addEventListener("change", (e) =>
       act(() => api.updateUser(id, { role: e.target.value }), `${name} is now ${e.target.value}.`));
     tr.querySelector('[data-act="toggle"]').addEventListener("click", (e) => {
@@ -46,6 +51,31 @@ async function loadUsers() {
       } catch (e) { $("usersMsg").textContent = e.message; }
     });
   });
+}
+
+/** The "Edit account" dialog: name and every profile field. */
+function openEditor(user) {
+  const dlg = $("editDialog");
+  $("editTitle").textContent = user.full_name;
+  $("editMeta").textContent = `${user.username} · ${user.role}`;
+  $("editFields").innerHTML = profileForm.render(user, { editable: new Set(profileForm.FIELDS.map((f) => f[0])) });
+  $("editMsg").innerHTML = "";
+  dlg.showModal();
+  $("editForm").onsubmit = async (e) => {
+    e.preventDefault();
+    const changes = profileForm.read($("editFields"), user);
+    if (!changes.full_name && !Object.keys(changes.profile).length) { dlg.close(); return; }
+    const btn = $("editSave");
+    btn.disabled = true;
+    try {
+      await api.updateUser(user.id, changes);
+      dlg.close();
+      $("usersMsg").textContent = `${changes.full_name || user.full_name}: details saved.`;
+      await refresh();
+    } catch (err) {
+      $("editMsg").innerHTML = `<div class="error">${esc(err.message)}</div>`;
+    } finally { btn.disabled = false; }
+  };
 }
 
 async function act(fn, done) {
