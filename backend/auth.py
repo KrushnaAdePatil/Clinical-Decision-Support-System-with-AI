@@ -6,9 +6,10 @@ Sessions    a random 32-byte token in an HttpOnly, SameSite=Strict cookie. The d
             SHA-256, so a copied database file cannot be used to log in. A session ends after IDLE_MINUTES
             without activity or MAX_HOURS in total, on logout, on a password change and when the account is
             disabled.
-Roles       doctor       creates cases; sees and reviews only their own cases
-            radiologist  sees and reviews every case
-            admin        everything a radiologist can, plus accounts and the audit log
+Roles       doctor       creates cases, answers the questions, sees and reviews only their own cases
+            radiologist  sees every case and reviews it (confirm, correct, escalate); does not create or edit cases
+            admin        creates and disables accounts, resets passwords, reads the audit log; no patient data
+            The PERMISSIONS table below is the single source of these rules; every route checks it.
 Lockout     MAX_FAILED wrong passwords in a row lock the account for LOCK_MINUTES.
 First run   while there are no accounts, the login page offers to create the first admin (setup_first_admin).
 """
@@ -22,7 +23,18 @@ from datetime import datetime, timedelta, timezone
 from database import _connect
 
 ROLES = ("doctor", "radiologist", "admin")
-ALL_CASES_ROLES = ("radiologist", "admin")
+# Where each role lands after login, and the pages it may open (evaluation and method pages hold no patient data).
+HOME_PAGE = {"doctor": "index.html", "radiologist": "worklist.html", "admin": "admin.html"}
+PAGES = {
+    "doctor": {"index.html", "worklist.html", "evaluation.html", "method.html"},
+    "radiologist": {"index.html", "worklist.html", "evaluation.html", "method.html"},  # index.html: open a case only
+    "admin": {"admin.html", "evaluation.html", "method.html"},
+}
+PERMISSIONS = {
+    "doctor": {"case.create", "case.answer", "case.review", "case.read_own"},
+    "radiologist": {"case.read_all", "case.review"},
+    "admin": {"users.manage", "audit.read"},
+}
 SESSION_COOKIE = "cdss_session"
 IDLE_MINUTES = 30
 MAX_HOURS = 12
@@ -83,7 +95,8 @@ def public(user: dict | None) -> dict | None:
         return None
     return {"id": user["id"], "username": user["username"], "full_name": user["full_name"], "role": user["role"],
             "active": bool(user["active"]), "must_change_password": bool(user["must_change"]),
-            "created_at": user["created_at"], "last_login": user["last_login"]}
+            "created_at": user["created_at"], "last_login": user["last_login"],
+            "permissions": sorted(PERMISSIONS.get(user["role"], ())), "home": HOME_PAGE.get(user["role"], "index.html")}
 
 
 def _clean_username(username) -> str:
@@ -349,13 +362,23 @@ def purge_expired_sessions() -> None:
 
 
 # ------------------------------------------------------------------ access rules
+def can(user: dict, permission: str) -> bool:
+    return permission in PERMISSIONS.get(user["role"], ())
+
+
+def reads_cases(user: dict) -> bool:
+    return can(user, "case.read_all") or can(user, "case.read_own")
+
+
 def sees_all_cases(user: dict) -> bool:
-    return user["role"] in ALL_CASES_ROLES
+    return can(user, "case.read_all")
 
 
 def can_access_case(user: dict, case: dict) -> bool:
-    """Radiologists and admins: every case. Doctors: only cases they created."""
-    return sees_all_cases(user) or (case.get("created_by") is not None and case["created_by"] == user["id"])
+    """Radiologists: every case. Doctors: only cases they created. Admins: none (no patient data)."""
+    if can(user, "case.read_all"):
+        return True
+    return can(user, "case.read_own") and case.get("created_by") is not None and case["created_by"] == user["id"]
 
 
 # ------------------------------------------------------------------ audit log

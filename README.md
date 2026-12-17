@@ -41,7 +41,8 @@ abnormal test X-rays come from the same patient-ID range, because image features
 - Pneumonia, consolidation and infiltration are shown as one "infection-type opacity" group because they look alike on X-ray.
 - Case history with clinician review, stored locally in SQLite.
 - **Accounts and roles**: login with hashed passwords, doctor / radiologist / admin roles, doctors see only their own
-  cases, the reviewer of every case is recorded, account lockout, session timeout and an audit log (see below).
+  cases, radiologists review every case, admins manage accounts without seeing patient data, the reviewer of every
+  case is recorded, account lockout, session timeout and an audit log (see below).
 
 ## Run it on another laptop (no dataset or GPU needed)
 
@@ -77,9 +78,14 @@ their own at first login.
 
 | Role | Can do |
 |---|---|
-| Doctor | create cases, see and review only their own cases |
-| Radiologist | see and review every case |
-| Admin | everything a radiologist can, plus create, disable and reset accounts and read the audit log |
+| Doctor (clinician) | create cases, answer the questions, see and review their own cases |
+| Radiologist / senior | see all cases; confirm, correct or escalate them (read-only report; cannot create cases or change answers) |
+| Admin | create and disable accounts, reset passwords, read the audit log; **no access to patient cases** |
+
+Each role lands on its own page after login (doctor: New case, radiologist: Worklist, admin: Admin) and only sees
+its own menu items. The rules are one table, `PERMISSIONS` in `backend/auth.py`, checked by every API route; pages
+a role does not use redirect to its start page. Because admins see no patient data, someone who both administers
+and treats patients uses two accounts.
 
 - Passwords are hashed (scrypt with a random salt, Python standard library: no extra package).
 - 5 wrong passwords lock the account for 15 minutes.
@@ -87,7 +93,7 @@ their own at first login.
 - The session cookie is HttpOnly and SameSite=Strict; the database keeps only a hash of each session token.
 - The audit log records logins, failed logins, case creation, opening, answer changes, reviews and account changes,
   without patient names or passwords.
-- Cases saved before accounts existed have no owner: radiologists and admins see them, doctors do not.
+- Cases saved before accounts existed have no owner: only radiologists see them.
 - The login check costs about 0.5 ms per request; reading an X-ray is unchanged.
 - Tests: `python tests/test_auth.py` (uses a temporary database, never `database/cases.db`).
 - Behind HTTPS, set `CDSS_SECURE_COOKIE=1`. Forgotten passwords are reset by an admin; if the only admin forgets

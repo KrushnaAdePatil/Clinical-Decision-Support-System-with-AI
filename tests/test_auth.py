@@ -91,9 +91,9 @@ def run():
     with db._connect() as conn:
         stored = conn.execute("SELECT password_hash FROM users WHERE username='admin'").fetchone()[0]
         tokens = [row[0] for row in conn.execute("SELECT token_hash FROM sessions")]
-    # logged in: pages open normally
-    assert c.get("/worklist.html", follow_redirects=False).status_code == 200
-    assert c.get("/", follow_redirects=False).status_code == 200
+    # logged in (as admin): the admin's pages open normally
+    assert c.get("/admin.html", follow_redirects=False).status_code == 200
+    assert c.get("/method.html", follow_redirects=False).status_code == 200
     assert stored.startswith("scrypt$") and PW not in stored
     assert c.cookies.get(auth.SESSION_COOKIE) not in tokens
 
@@ -149,6 +149,40 @@ def run():
     assert ok(rad.post(f"/api/cases/{idb}/review", json={"status": "confirmed", "notes": "ok"}))["reviewed_by"] == "Rad"
     d = ok(rad.get(f"/api/cases/{idb}"))
     assert d["review_status"] == "confirmed" and d["reviewed_by"] == "Rad" and d["reviewed_at"]
+    # --- the three roles, exactly
+    # radiologist: sees all, reviews, but never creates a case or changes answers
+    assert rad.post("/api/assess", data={"sample": SAMPLE, "answers": "{}"}).status_code == 403
+    r = rad.post(f"/api/cases/{ida}/answers", json={"answers": {"cough": 1}})
+    assert r.status_code == 403 and "treating doctor" in r.json()["detail"]
+    ok(rad.get(f"/api/cases/{ida}/heatmap?disease={disease}"))
+    for status in ("corrected", "escalated"):
+        assert ok(rad.post(f"/api/cases/{ida}/review", json={"status": status, "notes": "x"}))["status"] == status
+    # admin: accounts and audit log only, no patient data
+    assert admin.get("/api/cases").status_code == 403
+    for path in (f"/api/cases/{ida}", f"/api/cases/{ida}/shap?disease={disease}"):
+        assert admin.get(path).status_code == 403, path
+    assert admin.post("/api/assess", data={"sample": SAMPLE, "answers": "{}"}).status_code == 403
+    assert admin.post(f"/api/cases/{ida}/review", json={"status": "confirmed", "notes": ""}).status_code == 403
+    assert case_a["case_ref"] not in ok(admin.post("/api/chat", json={"message": "explain this case", "case_id": ida}))["answer"]
+    # doctor: no admin functions (checked above), reviews own case with any status
+    ok(doc_a.post(f"/api/cases/{ida}/review", json={"status": "escalated", "notes": "please check"}))
+    # each role lands on its own page and is sent away from pages it does not use
+    home = lambda c, page: c.get(page, follow_redirects=False)  # noqa: E731
+    assert home(admin, "/worklist.html").headers["location"] == "/admin.html"
+    assert home(admin, "/").headers["location"] == "/admin.html"
+    assert home(admin, "/admin.html").status_code == 200
+    assert home(rad, "/index.html").headers["location"] == "/worklist.html"
+    assert home(rad, "/admin.html").headers["location"] == "/worklist.html"
+    assert home(rad, f"/index.html?case={ida}&step=4").status_code == 200  # opening a case to review it
+    assert home(doc_a, "/admin.html").headers["location"] == "/index.html"
+    assert home(doc_a, "/").status_code == 200
+    for c in (admin, rad, doc_a):
+        assert home(c, "/evaluation.html").status_code == 200
+    who = {u["username"]: u for u in (ok(c.get("/api/auth/me"))["user"] for c in (admin, rad, doc_a))}
+    assert who["admin"]["home"] == "admin.html" and who["rad"]["home"] == "worklist.html" and who["dr.a"]["home"] == "index.html"
+    assert who["rad"]["permissions"] == ["case.read_all", "case.review"]
+    assert "case.create" in who["dr.a"]["permissions"] and "users.manage" in who["admin"]["permissions"]
+
     # chatbot does not explain another doctor's case
     general = ok(doc_a.post("/api/chat", json={"message": "explain this case", "case_id": idb}))
     own = ok(doc_a.post("/api/chat", json={"message": "explain this case", "case_id": ida}))
@@ -210,7 +244,8 @@ def run():
         assert a in actions, a
     text = str(entries)
     assert "Test Patient" not in text and PW not in text and "another-pass-2" not in text
-    assert ok(admin.get("/api/admin/audit?action=case_review"))["entries"][0]["username"] == "rad"
+    reviewers = {e["username"] for e in ok(admin.get("/api/admin/audit?action=case_review"))["entries"]}
+    assert reviewers == {"rad", "dr.a"}, reviewers
 
     # --- an old database without the new columns is upgraded in place
     with db._connect() as conn:

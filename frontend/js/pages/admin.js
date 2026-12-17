@@ -64,7 +64,7 @@ async function loadAudit() {
     <td class="dim" style="white-space:nowrap">${when(e.at)}</td>
     <td>${esc(e.username || "—")}</td>
     <td><code>${esc(e.action)}</code></td>
-    <td>${e.case_id ? `<a href="index.html?case=${e.case_id}&step=4">#${e.case_id}</a>` : ""}</td>
+    <td>${e.case_id ? `#${e.case_id}` : ""}</td>
     <td class="dim">${esc(e.detail || "")}</td>
     <td class="dim">${esc(e.ip || "")}</td></tr>`).join("")
     : '<tr><td colspan="6" class="muted">No entries.</td></tr>';
@@ -93,6 +93,10 @@ $("auditRefresh").addEventListener("click", loadAudit);
 (async () => {
   try {
     me = (await api.authStatus()).user;
+    if (new URLSearchParams(location.search).has("welcome")) {
+      flash("newUserMsg", `Welcome, ${esc(me.full_name)}. Admins manage accounts and do not see patient cases:
+        create a <b>doctor</b> account (also for yourself, if you treat patients) and a <b>radiologist</b> account below.`, "ok");
+    }
     if (me && me.role !== "admin") {
       document.querySelector("main").innerHTML = '<div class="card"><div class="error">Only administrators can open this page.</div></div>';
       return;

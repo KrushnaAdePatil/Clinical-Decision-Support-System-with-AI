@@ -83,7 +83,7 @@
    "where are my cases",
    "case list"
   ],
-  "a": "The <b>Worklist</b> lists saved cases, most urgent first (URGENT, then PRIORITY, then ROUTINE), with the most likely finding, patient, date, review status and who created the case. A doctor sees only the cases they created; radiologists and admins see every case. You can filter by review status (pending, confirmed, corrected, escalated) and click a case to reopen its report. It shows how the urgency indicator helps a doctor decide which X-ray to look at first.",
+  "a": "The <b>Worklist</b> lists saved cases, most urgent first (URGENT, then PRIORITY, then ROUTINE), with the most likely finding, patient, date, review status and who created the case. A doctor sees only the cases they created; radiologists see every case; admins see none. You can filter by review status (pending, confirmed, corrected, escalated) and click a case to reopen its report. It shows how the urgency indicator helps a doctor decide which X-ray to look at first.",
   "related": [
    "urgency",
    "review"
@@ -669,7 +669,7 @@
    "accounts",
    "is data secure"
   ],
-  "a": "Every user logs in with their own account. There are three roles: a <b>doctor</b> creates cases and sees only their own; a <b>radiologist</b> sees and reviews every case; an <b>admin</b> also creates, disables and resets accounts and reads the audit log. Passwords are stored only as salted scrypt hashes; 5 wrong passwords lock the account for 15 minutes; a session ends after 30 minutes without activity; the session cookie is HttpOnly and SameSite=Strict, and the database keeps only a hash of each session token. Every login, failed login, case opened, answer changed, review and account change goes into an audit log (without patient names or passwords), and each case records who created it and who last reviewed it. Cases are stored on the same computer in a SQLite file. A hospital deployment would add single sign-on with the hospital login, two-factor authentication, HTTPS and an encrypted database, in line with India's Digital Personal Data Protection Act, 2023.",
+  "a": "Every user logs in with their own account. There are three roles: a <b>doctor</b> creates cases, answers the questions and sees and reviews only their own cases; a <b>radiologist</b> (senior) sees every case and confirms, corrects or escalates it, without creating cases or changing answers; an <b>admin</b> creates and disables accounts, resets passwords and reads the audit log, and has no access to patient cases. Passwords are stored only as salted scrypt hashes; 5 wrong passwords lock the account for 15 minutes; a session ends after 30 minutes without activity; the session cookie is HttpOnly and SameSite=Strict, and the database keeps only a hash of each session token. Every login, failed login, case opened, answer changed, review and account change goes into an audit log (without patient names or passwords), and each case records who created it and who last reviewed it. Cases are stored on the same computer in a SQLite file. A hospital deployment would add single sign-on with the hospital login, two-factor authentication, HTTPS and an encrypted database, in line with India's Digital Personal Data Protection Act, 2023.",
   "related": [
    "tech_stack",
    "future"

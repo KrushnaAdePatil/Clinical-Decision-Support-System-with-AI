@@ -1,6 +1,7 @@
 // Worklist: saved cases, most urgent first, filter by review status. Click a case to open its report.
 import * as api from "../api.js";
 import { esc, pct, label, URGENCY_RANK } from "../util.js";
+import { userReady, can } from "../layout.js";
 
 const FILTERS = ["all", "pending", "confirmed", "corrected", "escalated"];
 let cases = [];
@@ -16,7 +17,8 @@ function draw() {
   const rows = cases.filter((c) => filter === "all" || c.review_status === filter);
   const body = document.getElementById("caseRows");
   if (!rows.length) {
-    body.innerHTML = `<tr><td colspan="8" class="muted">${cases.length ? "No cases with this status." : 'No cases yet. <a href="index.html">Start a new case</a>.'}</td></tr>`;
+    const empty = scope === "mine" ? 'No cases yet. <a href="index.html">Start a new case</a>.' : "No cases yet. Doctors' cases appear here for review.";
+    body.innerHTML = `<tr><td colspan="8" class="muted">${cases.length ? "No cases with this status." : empty}</td></tr>`;
     return;
   }
   body.innerHTML = rows.map((c) => `<tr class="click" data-ref="${esc(c.case_ref)}">
@@ -35,12 +37,13 @@ function draw() {
 
 (async () => {
   try {
+    userReady.then((u) => { document.getElementById("newCaseBtn").hidden = !can(u, "case.create"); });
     const data = await api.listCases();
     cases = data.cases;
     scope = data.scope || "all";
     document.getElementById("scopeNote").textContent = scope === "mine"
       ? "Showing the cases you created. Radiologists and admins see every case."
-      : "Showing every clinician's cases.";
+      : "Showing every doctor's cases for review: open one to confirm, correct or escalate it.";
     cases.sort((a, b) => (URGENCY_RANK[a.triage] ?? 9) - (URGENCY_RANK[b.triage] ?? 9) || b.created_at.localeCompare(a.created_at));
     draw();
   } catch (e) {

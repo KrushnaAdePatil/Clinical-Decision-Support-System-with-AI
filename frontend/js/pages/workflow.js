@@ -8,6 +8,7 @@ import * as intake from "../screens/intake.js";
 import * as firstRead from "../screens/first-read.js";
 import * as questions from "../screens/questions.js";
 import * as report from "../screens/report.js";
+import { userReady, can } from "../layout.js";
 
 const SCREENS = { 2: firstRead, 3: questions, 4: report };
 // Fields an answer update does not return (or that are only kept in the browser).
@@ -21,6 +22,7 @@ let chain = Promise.resolve();
 
 const ctx = {
   state,
+  readOnly: false, // true for radiologists: they see the report and review it, but do not change answers
   symptoms: [],
   symptomLabel: (id) => ctx.symptoms.find((s) => s.id === id)?.label || id,
   go,
@@ -74,10 +76,13 @@ function go(step) { show(step, { push: true }); }
 
 function show(step, { push }) {
   if (!state.result && step > 1) step = 1;
+  if (ctx.readOnly && state.result) step = 4;
   state.step = step;
   if (push) history.pushState({ step }, "", url(step));
-  $("stepper").innerHTML = stepper.render(step, state.result ? 4 : 1);
-  stepper.wire($("stepper"), go);
+  $("stepper").innerHTML = ctx.readOnly
+    ? '<div class="callout">Review mode: you can see every result and explanation and confirm, correct or escalate the case. The treating doctor answers the questions.</div>'
+    : stepper.render(step, state.result ? 4 : 1);
+  if (!ctx.readOnly) stepper.wire($("stepper"), go);
   $("screen-1").hidden = step !== 1;
   $("screen-n").hidden = step === 1;
   keyHandler = null;
@@ -89,6 +94,7 @@ function show(step, { push }) {
 async function openFromUrl() {
   const params = new URLSearchParams(location.search);
   const id = caseIdFromRef(params.get("case"));
+  if (id === null && ctx.readOnly) { location.href = "worklist.html"; return; }
   const step = Math.min(4, Math.max(1, Number(params.get("step")) || 4));
   if (id === null) { show(1, { push: false }); return; }
   if (!state.result || state.result.case_id !== id) {
@@ -106,7 +112,8 @@ document.addEventListener("keydown", (e) => {
 window.addEventListener("popstate", openFromUrl);
 
 const intakeScreen = intake.mount($("screen-1"), ctx);
-api.getSymptoms()
+userReady.then((u) => { ctx.readOnly = !!u && !can(u, "case.answer"); })
+  .then(() => api.getSymptoms())
   .then(({ symptoms }) => { ctx.symptoms = symptoms; })
   .catch((e) => toast(`Could not load questions: ${e.message}`))
   .finally(openFromUrl);

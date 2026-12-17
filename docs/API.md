@@ -8,7 +8,8 @@ All responses are JSON; errors return an HTTP 4xx/5xx with `{"detail": "message"
 `/api/auth/setup` (see "Accounts" below). Without a valid session the answer is `401 {"detail", "code": "login_required"}`;
 while an account still has a temporary password it is `403 {"code": "password_change_required"}` for everything but
 `/api/auth/me`, `/api/auth/password` and `/api/auth/logout`. `api.js` sends the cookie and redirects to `login.html` on both.
-A doctor only sees their own cases: someone else's case answers `404`, as if it did not exist.
+A doctor only sees their own cases: someone else's case answers `404`, as if it did not exist. A radiologist sees
+every case but gets `403` on `POST /api/assess` and `/answers`; an admin gets `403` on every case endpoint.
 
 Percentages are 0–100 numbers with one decimal. Disease ids are the 13 NIH names:
 Atelectasis, Cardiomegaly, Consolidation, Edema, Effusion, Emphysema, Fibrosis, Infiltration, Mass, Nodule,
@@ -52,7 +53,14 @@ Implemented in `backend/auth.py`; tables `users`, `sessions` and `audit_log` in 
 | GET | `/api/admin/audit?limit=&action=&username=` | admin | – | `{entries: [{at, user_id, username, action, case_id, detail, ip}]}`, newest first |
 
 `user` is `{id, username, full_name, role, active, must_change_password, created_at, last_login}`; the password hash
-is never sent. Roles: `doctor` (own cases), `radiologist` (all cases), `admin` (all cases + accounts + audit log).
+is never sent; it also carries `permissions` and `home` (the role's start page). Roles and permissions
+(`PERMISSIONS` in `backend/auth.py`):
+
+| Role | Permissions | Start page |
+|---|---|---|
+| doctor | `case.create`, `case.answer`, `case.review`, `case.read_own` | index.html |
+| radiologist | `case.read_all`, `case.review` | worklist.html |
+| admin | `users.manage`, `audit.read` (no case access) | admin.html |
 
 Rules: passwords at least 8 characters, hashed with scrypt and a random salt; 5 wrong passwords lock the account for
 15 minutes; a session ends after 30 minutes idle or 12 hours in total; the cookie is `HttpOnly` and `SameSite=Strict`

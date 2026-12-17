@@ -7,8 +7,12 @@ import { esc } from "../util.js";
 
 const params = new URLSearchParams(location.search);
 // Only go back to a page of this app (never to another site).
-const rawNext = params.get("next") || "index.html";
-const next = /^[a-z-]+\.html(\?[^#]*)?$/i.test(rawNext) && !rawNext.startsWith("login.html") ? rawNext : "index.html";
+// Without a valid ?next= each role goes to its own start page (user.home: doctor New case, radiologist Worklist,
+// admin Admin page). A page the role cannot use is redirected by the server to that start page.
+const rawNext = params.get("next") || "";
+const safeNext = /^[a-z-]+\.html(\?[^#]*)?$/i.test(rawNext) && !rawNext.startsWith("login.html") ? rawNext : null;
+let next = safeNext || "index.html";
+const goOn = (user) => { location.href = safeNext || user?.home || "index.html"; };
 const card = document.getElementById("auth-card");
 let minPassword = 8;
 
@@ -49,7 +53,7 @@ function showSetup() {
     <button class="btn btn-primary btn-lg" type="submit">Create admin and log in</button>`, async () => {
     checkNew(val("pw"), val("pw2"));
     await api.setupAdmin(val("username"), val("full_name"), val("pw"));
-    location.href = "admin.html";
+    location.href = "admin.html?welcome=1";
   });
 }
 
@@ -61,8 +65,8 @@ function showLogin(notice) {
     <p class="hint">Forgot your password? Ask an administrator to reset it. After 5 wrong attempts the account is locked for 15 minutes.</p>`,
   async () => {
     const { user } = await api.login(val("username"), val("pw"));
-    if (user.must_change_password) showChange(true);
-    else location.href = next;
+    if (user.must_change_password) showChange(true, user);
+    else goOn(user);
   });
   if (notice) showMsg(notice, "ok");
 }
@@ -77,9 +81,9 @@ function showChange(forced, user) {
     <button class="btn btn-primary btn-lg" type="submit">Save new password</button>
     ${forced ? "" : `<p class="hint"><a href="${esc(next)}">Cancel</a></p>`}`, async () => {
     checkNew(val("pw"), val("pw2"));
-    await api.changePassword(val("old"), val("pw"));
+    const { user: updated } = await api.changePassword(val("old"), val("pw"));
     showMsg("Password changed.", "ok");
-    setTimeout(() => { location.href = next; }, 600);
+    setTimeout(() => goOn(updated), 600);
   });
 }
 
@@ -94,7 +98,8 @@ function showChange(forced, user) {
   minPassword = status.min_password || 8;
   if (status.setup_required) return showSetup();
   const u = status.user;
+  if (u) next = safeNext || u.home; // "Cancel" on the password form goes back there
   if (u && (u.must_change_password || params.has("change"))) return showChange(u.must_change_password, u);
-  if (u) { location.href = next; return; }
+  if (u) { next = safeNext || u.home; goOn(u); return; }
   showLogin(params.has("bye") ? "You have been logged out." : params.has("next") ? `Your session has ended (after ${status.idle_minutes} minutes without activity, or you logged out). Please log in again.` : "");
 })();

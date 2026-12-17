@@ -14,7 +14,7 @@ Login:  POST /api/auth/login, /api/auth/logout, /api/auth/setup (first admin), /
 Admin:  GET/POST /api/admin/users, PATCH /api/admin/users/{id}, POST /api/admin/users/{id}/reset-password,
         GET  /api/admin/audit
 Every /api route except health, auth/status, auth/login and auth/setup needs a logged-in session (backend/auth.py).
-Doctors see only their own cases; radiologists and admins see all.
+Doctors create and answer their own cases; radiologists see and review all cases; admins manage accounts only.
 """
 
 import csv
@@ -90,6 +90,12 @@ async def require_login(request: Request, call_next):
                 target = (path.lstrip("/") or "index.html") + (f"?{request.url.query}" if request.url.query else "")
                 change = "&change=1" if user is not None else ""
                 return RedirectResponse(f"/login.html?next={quote(target, safe='')}{change}", status_code=302)
+            page = path.lstrip("/") or "index.html"
+            # A page this role does not use (e.g. an admin on the worklist) goes to the role's own start page.
+            # Radiologists open index.html only to look at a case (?case=...), not to start a new one.
+            no_new_case = page == "index.html" and not auth.can(user, "case.create") and "case" not in request.query_params
+            if page not in auth.PAGES.get(user["role"], ()) or no_new_case:
+                return RedirectResponse("/" + auth.HOME_PAGE[user["role"]], status_code=302)
         response = await call_next(request)
         # Always ask the server whether a page, script or style changed (a quick 304 if not), so browsers
         # never run an old copy after an update.
@@ -111,15 +117,27 @@ def _user(request: Request) -> dict:
     return request.state.user
 
 
-def _require_role(request: Request, *roles) -> dict:
+FORBIDDEN = {
+    "case.create": "Only doctors create cases.",
+    "case.answer": "Only the treating doctor changes the answers; radiologists review the result.",
+    "case.review": "Your role cannot review cases.",
+    "users.manage": "Only administrators manage accounts.",
+    "audit.read": "Only administrators read the audit log.",
+}
+
+
+def _require(request: Request, permission: str) -> dict:
     user = _user(request)
-    if user["role"] not in roles:
-        raise HTTPException(403, "Your role does not allow this.")
+    if not auth.can(user, permission):
+        raise HTTPException(403, FORBIDDEN.get(permission, "Your role does not allow this."))
     return user
 
 
 def _case_for(request: Request, case_id: int) -> dict:
-    """The case if this user may open it. A case of another doctor answers 404, so its existence is not revealed."""
+    """The case if this user may open it. A case of another doctor answers 404, so its existence is not revealed.
+    Admins have no access to patient data at all (403)."""
+    if not auth.reads_cases(_user(request)):
+        raise HTTPException(403, "Administrators do not have access to patient cases.")
     case = db.get_case(case_id)
     if case is None or not auth.can_access_case(_user(request), case):
         raise HTTPException(404, "Case not found")
@@ -202,6 +220,7 @@ async def assess(
     patient_sex: str = Form(""),
     history: str = Form(""),
 ):
+    _require(request, "case.create")
     if image is not None and image.filename:
         content = await image.read()
         if not content:
@@ -239,6 +258,7 @@ async def assess(
 
 @app.post("/api/cases/{case_id}/answers")
 async def change_answers(case_id: int, request: Request):
+    _require(request, "case.answer")
     case = _case_for(request, case_id)
     body = await request.json()
     answers = {**case["answers"], **_parse_answers(json.dumps(body.get("answers", {})))}
@@ -276,6 +296,8 @@ def shap(case_id: int, disease: str, request: Request):
 @app.get("/api/cases")
 def cases(request: Request):
     user = _user(request)
+    if not auth.reads_cases(user):
+        raise HTTPException(403, "Administrators do not have access to patient cases.")
     return {"cases": db.list_cases(owner_id=None if auth.sees_all_cases(user) else user["id"]),
             "scope": "all" if auth.sees_all_cases(user) else "mine"}
 
@@ -312,8 +334,8 @@ async def review(case_id: int, request: Request):
     status = str(body.get("status", "")).lower()
     if status not in db.REVIEW_STATUSES:
         raise HTTPException(400, f"status must be one of {sorted(db.REVIEW_STATUSES)}")
+    user = _require(request, "case.review")
     case = _case_for(request, case_id)
-    user = _user(request)
     db.update_review(case_id, status, str(body.get("notes", ""))[:2000], reviewer_id=user["id"])
     auth.audit(user, "case_review", case_id, f"{case['review_status']} -> {status}", _ip(request))
     return {"ok": True, "status": status, "reviewed_by": user["full_name"]}
@@ -433,13 +455,13 @@ async def change_password(request: Request):
 # ------------------------------------------------------------------ admin: accounts and audit log
 @app.get("/api/admin/users")
 def admin_users(request: Request):
-    _require_role(request, "admin")
+    _require(request, "users.manage")
     return {"users": auth.list_users(), "roles": list(auth.ROLES)}
 
 
 @app.post("/api/admin/users")
 async def admin_create_user(request: Request):
-    admin = _require_role(request, "admin")
+    admin = _require(request, "users.manage")
     body = await _body(request)
     try:
         user, temp = auth.create_user(body.get("username"), body.get("full_name"), body.get("role"))
@@ -451,7 +473,7 @@ async def admin_create_user(request: Request):
 
 @app.patch("/api/admin/users/{user_id}")
 async def admin_update_user(user_id: int, request: Request):
-    admin = _require_role(request, "admin")
+    admin = _require(request, "users.manage")
     body = await _body(request)
     active = body.get("active")
     try:
@@ -466,7 +488,7 @@ async def admin_update_user(user_id: int, request: Request):
 
 @app.post("/api/admin/users/{user_id}/reset-password")
 def admin_reset_password(user_id: int, request: Request):
-    admin = _require_role(request, "admin")
+    admin = _require(request, "users.manage")
     try:
         temp = auth.reset_password(user_id)
     except auth.AuthError as e:
@@ -477,7 +499,7 @@ def admin_reset_password(user_id: int, request: Request):
 
 @app.get("/api/admin/audit")
 def admin_audit(request: Request, limit: int = 200, action: str = "", username: str = ""):
-    _require_role(request, "admin")
+    _require(request, "audit.read")
     return {"entries": auth.list_audit(limit, action or None, username or None)}
 
 

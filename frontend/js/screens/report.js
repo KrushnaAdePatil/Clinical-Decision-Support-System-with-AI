@@ -58,14 +58,14 @@ export function mount(el, ctx) {
     <div style="margin-top:1rem" data-role="explain">${explain.render(r)}</div>
     <div style="margin-top:1rem" data-role="review">${review.render(r)}</div>
     <div class="actions">
-      <button class="btn btn-ghost" data-role="edit">← Edit answers</button>
+      ${ctx.readOnly ? '<a class="btn btn-ghost" href="worklist.html">← Worklist</a>' : '<button class="btn btn-ghost" data-role="edit">← Edit answers</button>'}
       <span class="right"><button class="btn" data-role="print">Print / save PDF</button>
-        <button class="btn btn-primary" data-role="new">New case</button></span>
+        ${ctx.readOnly ? "" : '<button class="btn btn-primary" data-role="new">New case</button>'}</span>
     </div>`;
   ranking.wire(el.querySelector('[data-role="ranking"]'));
   explain.wire(el.querySelector('[data-role="explain"]'), r);
   review.wire(el.querySelector('[data-role="review"]'), r);
-  el.querySelector('[data-role="edit"]').addEventListener("click", () => ctx.go(3));
+  el.querySelector('[data-role="edit"]')?.addEventListener("click", () => ctx.go(3));
   el.querySelector('[data-role="print"]').addEventListener("click", () => window.print());
-  el.querySelector('[data-role="new"]').addEventListener("click", () => ctx.newCase());
+  el.querySelector('[data-role="new"]')?.addEventListener("click", () => ctx.newCase());
 }
