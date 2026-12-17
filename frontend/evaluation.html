@@ -12,7 +12,16 @@
   <div id="app-header"></div>
   <main class="main">
     <div class="page-head">
-      <div><div class="eyebrow">Held-out test set · patients never seen in training</div><h1>Evaluation</h1></div>
+      <div>
+        <div class="eyebrow">Held-out test set · patients never seen in training</div>
+        <h1>Model Evaluation &amp; Validation</h1>
+        <p class="page-sub">Benchmark comparing X-ray alone, symptoms alone, and combined fusion accuracy across 13 thoracic findings and normal-vs-abnormal screening.</p>
+      </div>
+    </div>
+    <div class="reading-guide" aria-label="Metric definitions">
+      <div><b>AUROC (0.50–1.00)</b><span>Accuracy distinguishing positive vs. negative cases (1.00 = perfect).</span></div>
+      <div><b>Top-1 / Top-3 Hit</b><span>How often a true label ranks #1 or within the top 3 suspects.</span></div>
+      <div><b>95% CI</b><span>Confidence interval from patient-level bootstrap resampling.</span></div>
     </div>
     <div id="metrics"><div class="card muted"><span class="spinner"></span>Loading evaluation…</div></div>
   </main>
