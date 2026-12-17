@@ -23,10 +23,11 @@ import os
 import sys
 from io import BytesIO
 from pathlib import Path
+from urllib.parse import quote
 
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse, Response
+from fastapi.responses import FileResponse, JSONResponse, Response, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from PIL import Image, UnidentifiedImageError
 
@@ -71,10 +72,30 @@ def _ip(request: Request):
     return request.client.host if request.client else None
 
 
+# Pages that open without logging in. Every other page sends a visitor without a session to the login page.
+PUBLIC_PAGES = {"/login.html"}
+
+
+def _is_page(path: str) -> bool:
+    return path == "/" or path.endswith(".html")
+
+
 @app.middleware("http")
 async def require_login(request: Request, call_next):
     path = request.url.path
-    if not path.startswith("/api/") or path in PUBLIC_API or request.method == "OPTIONS":
+    if not path.startswith("/api/"):
+        if _is_page(path) and path not in PUBLIC_PAGES and request.method == "GET":
+            user = auth.session_user(request.cookies.get(auth.SESSION_COOKIE))
+            if user is None or user["must_change"]:
+                target = (path.lstrip("/") or "index.html") + (f"?{request.url.query}" if request.url.query else "")
+                change = "&change=1" if user is not None else ""
+                return RedirectResponse(f"/login.html?next={quote(target, safe='')}{change}", status_code=302)
+        response = await call_next(request)
+        # Always ask the server whether a page, script or style changed (a quick 304 if not), so browsers
+        # never run an old copy after an update.
+        response.headers.setdefault("Cache-Control", "no-cache")
+        return response
+    if path in PUBLIC_API or request.method == "OPTIONS":
         return await call_next(request)
     user = auth.session_user(request.cookies.get(auth.SESSION_COOKIE))
     if user is None:

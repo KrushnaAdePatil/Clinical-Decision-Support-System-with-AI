@@ -64,7 +64,15 @@ def run():
     assert admin.get("/api/cases").status_code == 401
     assert admin.get("/api/symptoms").status_code == 401
     assert admin.post("/api/assess", data={"sample": SAMPLE}).status_code == 401
-    assert admin.get("/").status_code == 200  # pages load; the page itself redirects to login
+    # pages: without a session the server sends you to the login page
+    for page in ("/", "/index.html", "/worklist.html", "/admin.html", "/evaluation.html"):
+        r = admin.get(page, follow_redirects=False)
+        assert r.status_code == 302 and r.headers["location"].startswith("/login.html?next="), (page, r.status_code)
+    r = admin.get("/worklist.html?x=1", follow_redirects=False)
+    assert r.headers["location"] == "/login.html?next=worklist.html%3Fx%3D1"
+    assert admin.get("/login.html").status_code == 200
+    assert admin.get("/css/style.css").status_code == 200  # the login page's style and scripts load
+    assert admin.get("/js/pages/login.js").headers["cache-control"] == "no-cache"
 
     ok(admin.post("/api/auth/setup", json={"username": "admin", "full_name": "Ward Admin", "password": "short"}), 400)
     me = ok(admin.post("/api/auth/setup", json={"username": "Admin", "full_name": "Ward Admin", "password": PW}))["user"]
@@ -83,6 +91,9 @@ def run():
     with db._connect() as conn:
         stored = conn.execute("SELECT password_hash FROM users WHERE username='admin'").fetchone()[0]
         tokens = [row[0] for row in conn.execute("SELECT token_hash FROM sessions")]
+    # logged in: pages open normally
+    assert c.get("/worklist.html", follow_redirects=False).status_code == 200
+    assert c.get("/", follow_redirects=False).status_code == 200
     assert stored.startswith("scrypt$") and PW not in stored
     assert c.cookies.get(auth.SESSION_COOKIE) not in tokens
 
@@ -99,6 +110,8 @@ def run():
     nb = client()
     login(nb, "newbie", temp["temporary_password"])
     assert nb.get("/api/cases").json()["code"] == "password_change_required"
+    loc = nb.get("/index.html", follow_redirects=False).headers["location"]
+    assert loc.endswith("&change=1"), loc
     assert ok(nb.get("/api/auth/me"))["user"]["must_change_password"]
 
     # --- roles
