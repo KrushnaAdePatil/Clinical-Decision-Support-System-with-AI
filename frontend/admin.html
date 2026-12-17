@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin · Chest X-ray + Symptom Decision Support</title>
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="icon" href="img/mark.svg" type="image/svg+xml">
+  <script type="module" src="js/layout.js"></script>
+</head>
+<body>
+  <div id="app-header"></div>
+  <main class="main">
+    <!-- Accounts and audit log, admins only: js/pages/admin.js -->
+    <div class="page-head">
+      <div>
+        <div class="eyebrow">Administrator · accounts and access</div>
+        <h1>Accounts &amp; Audit Log</h1>
+        <p class="page-sub">Create staff accounts, change roles, reset passwords and see who did what. Administrators never see patient cases.</p>
+      </div>
+    </div>
+    <div class="reading-guide" aria-label="Role definitions">
+      <div><b>Doctor</b><span>Creates cases, answers the symptom questions, sees and reviews their own cases.</span></div>
+      <div><b>Radiologist</b><span>Sees every doctor's cases and confirms, corrects or escalates the AI's result.</span></div>
+      <div><b>Admin</b><span>Manages accounts and reads the audit log; no access to patient cases.</span></div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h2>Add an account</h2></div>
+      <form id="newUser" class="form-row" novalidate>
+        <label>Full name<input id="nu-name" maxlength="80" required></label>
+        <label>Username<input id="nu-username" maxlength="32" autocapitalize="none" required placeholder="e.g. dr.sharma"></label>
+        <label>Role<select id="nu-role"><option value="doctor">Doctor</option><option value="radiologist">Radiologist</option><option value="admin">Admin</option></select></label>
+        <button class="btn btn-primary" type="submit">Create account</button>
+      </form>
+      <div id="newUserMsg"></div>
+      <p class="hint">A temporary password is generated and shown once. Give it to the person; they must choose their own at first login.</p>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h2>Accounts</h2><span class="meta-line" id="usersMsg"></span></div>
+      <div class="table-wrap">
+      <table>
+        <thead><tr><th>Name</th><th>Username</th><th>Role</th><th>Status</th><th>Last login</th><th></th></tr></thead>
+        <tbody id="userRows"><tr><td colspan="6" class="muted"><span class="spinner"></span>Loading…</td></tr></tbody>
+      </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h2>Audit log</h2>
+        <div class="filters">
+          <select class="inline" id="auditAction">
+            <option value="">All actions</option>
+            <option value="login">Logins</option><option value="login_failed">Failed logins</option><option value="logout">Logouts</option>
+            <option value="case_create">Case created</option><option value="case_view">Case opened</option>
+            <option value="case_answers">Answers changed</option><option value="case_review">Case reviewed</option>
+            <option value="user_create">Account created</option><option value="user_update">Account changed</option>
+            <option value="password_reset">Password reset</option><option value="password_change">Password changed</option>
+          </select>
+          <button class="btn" id="auditRefresh">Refresh</button>
+        </div>
+      </div>
+      <div class="table-wrap">
+      <table>
+        <thead><tr><th>Time (UTC)</th><th>User</th><th>Action</th><th>Case</th><th>Detail</th><th>IP</th></tr></thead>
+        <tbody id="auditRows"><tr><td colspan="6" class="muted"><span class="spinner"></span>Loading…</td></tr></tbody>
+      </table>
+      </div>
+      <p class="hint">Who did what and when. Patient names and passwords are never written here.</p>
+    </div>
+  </main>
+
+  <dialog id="editDialog" class="dialog" aria-labelledby="editTitle">
+    <form id="editForm" method="dialog" novalidate>
+      <div class="dialog-head">
+        <div><span class="eyebrow">Edit account</span><h2 id="editTitle"></h2><div class="meta-line" id="editMeta"></div></div>
+        <button class="btn btn-ghost btn-sm" type="button" onclick="this.closest('dialog').close()" aria-label="Close">✕</button>
+      </div>
+      <div id="editFields"></div>
+      <div id="editMsg"></div>
+      <div class="actions">
+        <span class="hint" style="margin:0">Username and role are changed in the table. Every change is written to the audit log.</span>
+        <span class="right"><button class="btn btn-ghost" type="button" onclick="this.closest('dialog').close()">Cancel</button>
+          <button class="btn btn-primary" id="editSave" type="submit">Save changes</button></span>
+      </div>
+    </form>
+  </dialog>
+  <script type="module" src="js/pages/admin.js"></script>
+</body>
+</html>

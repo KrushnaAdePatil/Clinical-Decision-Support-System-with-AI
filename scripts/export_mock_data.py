@@ -1,11 +1,14 @@
 """Save one real example of every API response into frontend/mock/, so the frontend
 can be developed without the backend, models, dataset or GPU (open any page with ?mock=1).
 
-Start the backend first (python run.py), then:
-    python scripts/export_mock_data.py [--base http://localhost:8001]
+Start the backend first (python run.py), then log in as any account:
+    python scripts/export_mock_data.py --username admin [--base http://localhost:8001]
+The password is asked for (or set CDSS_PASSWORD). Creates one case owned by that account.
 """
 
 import argparse
+import getpass
+import os
 import json
 import shutil
 import uuid
@@ -15,15 +18,23 @@ from urllib.request import Request, urlopen
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "frontend" / "mock"
+HEADERS = {}  # the session cookie, after login()
+
+
+def login(base, username, password):
+    req = Request(base + "/api/auth/login", data=json.dumps({"username": username, "password": password}).encode(),
+                  headers={"Content-Type": "application/json"})
+    with urlopen(req, timeout=30) as r:
+        HEADERS["Cookie"] = r.headers["set-cookie"].split(";")[0]
 
 
 def get(base, path):
-    with urlopen(base + path, timeout=120) as r:
+    with urlopen(Request(base + path, headers=HEADERS), timeout=120) as r:
         return r.read()
 
 
 def post_json(base, path, data):
-    req = Request(base + path, data=json.dumps(data).encode(), headers={"Content-Type": "application/json"})
+    req = Request(base + path, data=json.dumps(data).encode(), headers={"Content-Type": "application/json", **HEADERS})
     with urlopen(req, timeout=120) as r:
         return json.loads(r.read())
 
@@ -33,7 +44,7 @@ def post_form(base, path, fields):
     body = b"".join(
         f'--{boundary}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n'.encode() for k, v in fields.items())
     body += f"--{boundary}--\r\n".encode()
-    req = Request(base + path, data=body, headers={"Content-Type": f"multipart/form-data; boundary={boundary}"})
+    req = Request(base + path, data=body, headers={"Content-Type": f"multipart/form-data; boundary={boundary}", **HEADERS})
     with urlopen(req, timeout=120) as r:
         return json.loads(r.read())
 
@@ -46,7 +57,10 @@ def save(name, data):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--base", default="http://localhost:8001")
-    base = ap.parse_args().base.rstrip("/")
+    ap.add_argument("--username", required=True)
+    args = ap.parse_args()
+    base = args.base.rstrip("/")
+    login(base, args.username, os.environ.get("CDSS_PASSWORD") or getpass.getpass(f"Password for {args.username}: "))
     OUT.mkdir(parents=True, exist_ok=True)
 
     save("symptoms", json.loads(get(base, "/api/symptoms")))

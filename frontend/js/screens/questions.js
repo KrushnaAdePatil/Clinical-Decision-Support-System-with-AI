@@ -40,27 +40,28 @@ export function mount(el, ctx) {
     ...answeredIds.map((id) => [id, r.answers[id] ? "yes" : "no"]),
     ...[...s.skipped].map((id) => [id, "don't know"]),
   ].map(([id, a]) => `<span class="chip ${a === "yes" ? "yes" : a === "no" ? "no" : ""}" data-undo="${id}" title="Click to ask again">
-      ${esc(ctx.symptomLabel(id))}: ${a} ✕</span>`).join("");
+      <span>${esc(ctx.symptomLabel(id))}</span><span>${a} ✕</span></span>`).join("");
 
   el.innerHTML = `<div class="qwrap">
-    <div class="qmeta"><span class="eyebrow">Question ${Math.min(done + 1, total)} of up to ${total} · best question first</span>
+    <div class="qmeta"><span class="eyebrow">Question ${Math.min(done + 1, total)} of up to ${total} · most informative first</span>
       <button class="btn btn-ghost" data-role="all">Answer all questions instead</button></div>
     <div class="progress"><div style="width:${(done / total) * 100}%"></div></div>
     ${q ? `<div class="card qcard">
         <div class="eyebrow">Ask the patient</div>
         <div class="q">${esc(q.label)}?</div>
         <div class="detail">${esc(q.detail)}</div>
-        <div class="why">Chosen because it best tells apart the current top suspects (${suspects.join(", ")}):
-          expected information gain ${q.info_gain_bits.toFixed(3)} bits.</div>
         ${q.info_gain_bits < LOW_GAIN_BITS ? '<div class="callout" style="text-align:left">Further questions are unlikely to change the result much. You can finish now.</div>' : ""}
         <div class="answer-btns">
           <button class="btn yes" data-a="yes">Yes <span class="kbd">Y</span></button>
           <button class="btn no" data-a="no">No <span class="kbd">N</span></button>
           <button class="btn" data-a="skip">Don't know <span class="kbd">?</span></button>
         </div>
+        <div class="why">Chosen because it best tells apart the current top suspects (${suspects.join(", ")}):
+          expected information gain ${q.info_gain_bits.toFixed(3)} bits.</div>
       </div>`
     : `<div class="card done-box"><h2>No more questions</h2>Every question is answered or marked "don't know".</div>`}
-    ${chips ? `<div class="answered"><span class="eyebrow">Answered so far · click to ask again</span><div>${chips}</div></div>` : ""}
+    <div class="answered"><span class="eyebrow">History so far${chips ? " · click to ask again" : ""}</span>
+      ${chips ? `<div>${chips}</div>` : '<div class="answered-empty">No answers yet. Answers appear here as you go.</div>'}</div>
     ${footer("")}
   </div>`;
 

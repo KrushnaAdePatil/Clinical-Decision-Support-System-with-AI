@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI monitoring · Chest X-ray + Symptom Decision Support</title>
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="icon" href="img/mark.svg" type="image/svg+xml">
+  <script type="module" src="js/layout.js"></script>
+</head>
+<body>
+  <div id="app-header"></div>
+  <main class="main">
+    <!-- Live AI performance against clinicians' review labels (radiologists and admins): js/pages/monitoring.js -->
+    <div class="page-head">
+      <div>
+        <div class="eyebrow">AI in real use · counts only, no patient data</div>
+        <h1>AI Performance Monitoring</h1>
+        <p class="page-sub">How often clinicians' reviews agree with the AI on real cases, compared with the held-out test set.</p>
+      </div>
+      <div class="filters" id="reviewerFilter">
+        <button class="btn on" data-r="radiologist">Radiologist reviews</button>
+        <button class="btn" data-r="all">All reviews</button>
+      </div>
+    </div>
+    <div class="reading-guide" aria-label="Metric definitions">
+      <div><b>Agreement</b><span>The reviewer confirmed the AI's first finding.</span></div>
+      <div><b>Top-1 / Top-3 (live)</b><span>A finding the reviewer chose is the AI's first, or in its top 3. Compared with the test set.</span></div>
+      <div><b>Which reviews</b><span>Radiologist reviews by default; "All reviews" adds doctors' own reviews. Escalated and pending cases are not counted.</span></div>
+    </div>
+    <div id="content"><div class="card muted"><span class="spinner"></span>Loading…</div></div>
+  </main>
+  <script type="module" src="js/pages/monitoring.js"></script>
+</body>
+</html>

@@ -12,22 +12,24 @@ export function mount(el, ctx) {
   const looksNormal = nrm && nrm.xray_likely_normal;
   el.innerHTML = `
     <div class="first-read">
-      <div class="card">
-        <div class="explain-imgs" style="grid-template-columns:1fr 1fr">
-          <figure><div class="img-box"><img src="${r.image}" alt="Chest X-ray"></div><figcaption><b>X-ray</b>As the model saw it.</figcaption></figure>
-          <figure><div class="img-box" data-role="cam"><span><span class="spinner"></span>Grad-CAM…</span></div>
-            <figcaption data-role="cam-cap"><b>Grad-CAM · ${esc(a.label)}</b>Where the model looked for its top finding.</figcaption></figure>
+      <div class="viewer">
+        <div class="viewer-bar"><span><b>${esc(r.case_ref)}</b> · as the model saw it</span>
+          <div class="viewer-tabs" role="tablist"><button class="on" data-view="img">X-ray</button><button data-view="cam">Grad-CAM</button></div></div>
+        <div class="viewer-stage">
+          <div class="img-box" data-pane="img"><img src="${r.image}" alt="Chest X-ray"></div>
+          <div class="img-box" data-pane="cam" data-role="cam" hidden><span><span class="spinner"></span>Grad-CAM…</span></div>
         </div>
+        <div class="viewer-cap" data-role="cam-cap"><b>Grad-CAM · ${esc(a.label)}</b>Where the model looked for its top finding: red areas raised the score.</div>
         ${(r.warnings || []).map((w) => `<div class="warning">⚠ ${esc(w)}</div>`).join("")}
       </div>
       <div class="card">
-        <div class="eyebrow">X-ray model alone · case ${esc(r.case_ref)}</div>
+        <div class="eyebrow">First read · X-ray model alone, before any questions</div>
         ${looksNormal
           ? `<div class="headline">X-ray looks normal <span class="up">(${pct(nrm.xray)})</span></div>
              <div class="callout">No significant abnormality is the most likely reading. <b>If</b> there is one, the most likely is
                ${esc(a.label)} (${pct(a.xray)}). The symptom questions can still change this.</div>`
           : `<div class="headline">X-ray suggests ${esc(a.label)} (${pct(a.xray)})</div>
-             ${nrm ? `<div class="meta-line">CHANCE THE X-RAY IS NORMAL: ${pct(nrm.xray)}</div>` : ""}
+             ${nrm ? `<div class="meta-line">Chance the X-ray is normal: ${pct(nrm.xray)}</div>` : ""}
              <div class="callout ${close ? "amber" : ""}">${close
                ? `<b>Close call</b> with ${esc(b.label)} (${pct(b.xray)}). The symptom questions are chosen to separate them.`
                : `Next, the symptom questions refine this. The X-ray alone cannot confirm a diagnosis.`}</div>`}
@@ -42,6 +44,10 @@ export function mount(el, ctx) {
     </div>`;
   ranking.wire(el);
   const $ = (x) => el.querySelector(`[data-role="${x}"]`);
+  el.querySelectorAll("[data-view]").forEach((b) => b.addEventListener("click", () => {
+    el.querySelectorAll("[data-view]").forEach((x) => x.classList.toggle("on", x === b));
+    el.querySelectorAll("[data-pane]").forEach((p) => { p.hidden = p.dataset.pane !== b.dataset.view; });
+  }));
   $("back").addEventListener("click", () => ctx.go(1));
   $("skip").addEventListener("click", () => ctx.go(4));
   $("next").addEventListener("click", () => ctx.go(3));

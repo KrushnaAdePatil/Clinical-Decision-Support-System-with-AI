@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>How it works · Chest X-ray + Symptom Decision Support</title>
   <link rel="stylesheet" href="css/style.css">
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🫁</text></svg>">
+  <link rel="icon" href="img/mark.svg" type="image/svg+xml">
   <script type="module" src="js/layout.js"></script>
 </head>
 <body>
@@ -20,7 +20,7 @@
     </div>
     <div class="card prose">
   <div class="pipeline">
-    <div class="pipe"><span class="eyebrow">01</span><b>Chest X-ray</b><small>DenseNet-121 → 13 disease scores</small></div>
+    <div class="pipe"><span class="eyebrow">01</span><b>Chest X-ray</b><small>2 DenseNet-121s → 13 disease scores</small></div>
     <div class="pipe"><span class="eyebrow">02</span><b>Symptoms</b><small>17 questions, best question first</small></div>
     <div class="pipe"><span class="eyebrow">03</span><b>Fusion</b><small>logistic regression per disease</small></div>
     <div class="pipe"><span class="eyebrow">04</span><b>Explain</b><small>Grad-CAM · LIME · SHAP</small></div>
@@ -48,7 +48,9 @@
     patients) is used only for the final evaluation. No patient appears in more than one part.</p>
 
   <h2 id="sec-xray">2. X-ray model</h2>
-  <p>DenseNet-121, ImageNet-pretrained, fine-tuned for 13 independent sigmoid outputs on 224×224 images. We also tried
+  <p>DenseNet-121, ImageNet-pretrained, fine-tuned for 13 independent sigmoid outputs. Two copies are trained, one on 224×224 and one on 320×320 images, and the
+    app averages their scores (an <b>ensemble</b>: validation macro AUROC 0.745 alone → 0.758 together). Grad-CAM and LIME explain
+    the 224×224 model. We also tried
     ResNet-18 and DenseNet-121 pretrained on other chest X-ray collections (CheXpert, MIMIC-CXR); ImageNet pre-training
     validated best on this data, consistent with published findings that chest X-ray models transfer poorly between hospitals.</p>
 

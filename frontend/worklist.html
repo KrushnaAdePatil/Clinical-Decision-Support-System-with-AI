@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Worklist · Chest X-ray + Symptom Decision Support</title>
   <link rel="stylesheet" href="css/style.css">
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🫁</text></svg>">
+  <link rel="icon" href="img/mark.svg" type="image/svg+xml">
   <script type="module" src="js/layout.js"></script>
 </head>
 <body>
@@ -17,17 +17,17 @@
         <h1>Patient Case Worklist</h1>
         <p class="page-sub">Filter cases by clinician review status or click any row to open its full decision report and explanations.</p>
       </div>
-      <a class="btn btn-primary" href="index.html">+ New case</a>
+      <a class="btn btn-primary" href="index.html" id="newCaseBtn" hidden>+ New case</a>
     </div>
     <div class="card">
       <div class="card-head">
         <div class="filters" id="filters"></div>
-        <span class="hint worklist-note">Stored locally in <code>database/cases.db</code>. Click any case row to open its report.</span>
+        <span class="hint worklist-note"><span id="scopeNote"></span> Stored locally in <code>database/cases.db</code>. Click any case row to open its report.</span>
       </div>
       <div class="table-wrap">
         <table>
-          <thead><tr><th>Urgency</th><th>Case</th><th>Most likely</th><th>Patient</th><th>Date</th><th>Review</th><th>Image</th></tr></thead>
-          <tbody id="caseRows"><tr><td colspan="7" class="muted"><span class="spinner"></span>Loading…</td></tr></tbody>
+          <thead><tr><th>Urgency</th><th>Case</th><th>Most likely</th><th>Patient</th><th>Date</th><th>Review</th><th>Created by</th><th>Image</th></tr></thead>
+          <tbody id="caseRows"><tr><td colspan="8" class="muted"><span class="spinner"></span>Loading…</td></tr></tbody>
         </table>
       </div>
     </div>

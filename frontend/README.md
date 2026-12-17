@@ -25,11 +25,14 @@ frontend/
   worklist.html      saved cases, most urgent first
   evaluation.html    test-set results
   method.html        how it works
+  login.html         log in, first-time admin set-up, password change (js/pages/login.js)
+  admin.html         accounts and audit log, admins only (js/pages/admin.js)
+  monitoring.html    AI monitoring: live accuracy against reviewers' labels, radiologists and admins (js/pages/monitoring.js)
   css/style.css      all styling; colours are CSS variables at the top (:root)
   js/config.js       API_BASE and mock switch
   js/api.js          every backend call (one function per endpoint)
   js/util.js         esc(), pct(), signed(), label(), caseIdFromRef()
-  js/layout.js       header, navigation, disclaimer (all pages)
+  js/layout.js       header, navigation, disclaimer, logged-in user and Log out (all pages)
   js/pages/
     workflow.js      state, stepper, URL (?case=CX-1006&step=4), answer updates; owns the 4 screens
     worklist.js      worklist page

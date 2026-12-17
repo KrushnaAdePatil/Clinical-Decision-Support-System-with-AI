@@ -138,6 +138,17 @@ def load_image_model(path, device="cpu") -> ImageModel:
     return model.to(device).eval()
 
 
+# Ensemble: the 13 disease scores are the average of the main model (image_model.pth, 224 px) and these
+# extra checkpoints. Each model gets the X-ray resized to its own training size. Grad-CAM, LIME and the
+# normal check use the main model only. Chosen on image_val: 0.745 (main alone) -> 0.758 (with the 320 px model).
+ENSEMBLE_EXTRAS = ["image_model_320.pth"]
+
+
+def load_extra_models(models_dir, device="cpu") -> list:
+    """The ensemble's extra models that exist on disk (none -> the main model is used alone)."""
+    return [load_image_model(models_dir / name, device) for name in ENSEMBLE_EXTRAS if (models_dir / name).exists()]
+
+
 def to_model_input(gray_uint8: torch.Tensor) -> torch.Tensor:
     """(N, H, W) or (N, 1, H, W) uint8 grayscale -> (N, 1, H, W) float in [0, 1]."""
     x = gray_uint8.float() / 255.0

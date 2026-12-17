@@ -83,7 +83,7 @@
    "where are my cases",
    "case list"
   ],
-  "a": "The <b>Worklist</b> lists every saved case, most urgent first (URGENT, then PRIORITY, then ROUTINE), with the most likely finding, patient, date and review status. You can filter by review status (pending, confirmed, corrected, escalated) and click a case to reopen its report. It shows how the urgency indicator helps a doctor decide which X-ray to look at first.",
+  "a": "The <b>Worklist</b> lists saved cases, most urgent first (URGENT, then PRIORITY, then ROUTINE), with the most likely finding, patient, date, review status and who created the case. A doctor sees only the cases they created; radiologists see every case; admins see none. You can filter by review status (pending, confirmed, corrected, escalated) and click a case to reopen its report. It shows how the urgency indicator helps a doctor decide which X-ray to look at first.",
   "related": [
    "urgency",
    "review"
@@ -98,7 +98,7 @@
    "metrics page",
    "what does evaluation show"
   ],
-  "a": "The <b>Evaluation</b> page proves the system works, on {test_images} test X-rays from {test_patients} patients that were never used for training: macro AUROC with 95% confidence intervals for X-ray only vs X-ray + symptoms, two control experiments (shuffled symptoms, symptoms only), the gain for each disease, what happens when answers are missing, and the normal-vs-abnormal results.",
+  "a": "The <b>evaluation</b> proves the system works, on {test_images} test X-rays from {test_patients} patients that were never used for training: macro AUROC with 95% confidence intervals for X-ray only vs X-ray + symptoms, two control experiments (shuffled symptoms, symptoms only), the gain for each disease, what happens when answers are missing, and the normal-vs-abnormal results.",
   "related": [
    "results",
    "controls",
@@ -205,7 +205,7 @@
    "what ai model",
    "deep learning model"
   ],
-  "a": "The X-ray model is <b>DenseNet-121</b>, a convolutional neural network, pretrained on ImageNet and fine-tuned on 224×224 chest X-rays with 13 independent outputs (multi-label: one patient can have several findings). It trained on an NVIDIA RTX 2050 GPU with mixed precision. Its best validation macro AUROC was {val_auroc}.",
+  "a": "The X-ray model is <b>DenseNet-121</b>, a convolutional neural network, pretrained on ImageNet and fine-tuned on chest X-rays with 13 independent outputs (multi-label: one patient can have several findings). Two copies were trained, one at 224×224 and one at 320×320, and the app averages their 13 scores (an <b>ensemble</b>). Training used AdamW, binary cross-entropy and a one-cycle learning-rate schedule on an NVIDIA RTX 2050 GPU. Validation macro AUROC: {val_auroc} for the 224×224 model alone, 0.758 for the ensemble.",
   "related": [
    "why_imagenet",
    "experiments",
@@ -240,7 +240,7 @@
    "320",
    "why not higher resolution"
   ],
-  "a": "Tried and compared on validation data: ResNet-18 (0.728), DenseNet-121 from ImageNet (<b>0.745, used</b>), CheXpert-pretrained (0.706), MIMIC-pretrained (0.636), an ensemble of DenseNet + ResNet (0.749, too small a gain for two models) and DenseNet at 320×320 instead of 224×224 (0.748, no meaningful gain for twice the compute). For fusion, a small neural network did no better than logistic regression (0.775 vs 0.775 in cross-validation), so the simpler, exactly explainable one was kept.",
+  "a": "Tried and compared on validation data: ResNet-18 (0.728), DenseNet-121 from ImageNet (0.745), CheXpert-pretrained (0.706), MIMIC-pretrained (0.636), DenseNet at 320×320 (0.748) and the <b>average of the 224×224 and 320×320 DenseNets (0.758, used)</b>. Adding ResNet-18 as a third model gave only 0.760. For fusion, a small neural network did no better than logistic regression (0.783 vs 0.783 in cross-validation), so the simpler, exactly explainable one was kept.",
   "related": [
    "model",
    "fusion"
@@ -625,7 +625,7 @@
    "what next",
    "how can it be improved"
   ],
-  "a": "Next steps: train and validate on real paired data (e.g. MIMIC-CXR with emergency-department notes); use the full NIH dataset and higher resolution; external validation on another hospital's X-rays; calibrate the urgency thresholds with clinicians; add login, role-based access and audit logs for deployment; and a prospective study comparing doctors with and without the system.",
+  "a": "Next steps: train and validate on real paired data (e.g. MIMIC-CXR with emergency-department notes); use the full NIH dataset and higher resolution; external validation on another hospital's X-rays; calibrate the urgency thresholds with clinicians; connect login to the hospital's single sign-on with two-factor authentication; and a prospective study comparing doctors with and without the system.",
   "related": [
    "limitations",
    "security"
@@ -654,15 +654,46 @@
   "topic": "Technical",
   "q": [
    "login",
+   "how does login work",
+   "how do users log in",
    "authentication",
+   "roles",
+   "what roles are there",
+   "user roles doctor radiologist admin",
+   "who can see which cases",
+   "how are passwords stored",
+   "audit log",
+   "password",
    "privacy",
    "patient data security",
    "accounts",
    "is data secure"
   ],
-  "a": "The prototype runs locally for one user and has no login. Cases are stored on the same computer in a SQLite file. A real deployment would need role-based access (clinician, technician, admin), per-user accountability for reviews, audit logs and encryption, in line with India's Digital Personal Data Protection Act, 2023.",
+  "a": "Every user logs in with their own account. There are three roles: a <b>doctor</b> creates cases, answers the questions and sees and reviews only their own cases; a <b>radiologist</b> (senior) sees every case and confirms, corrects or escalates it, without creating cases or changing answers; an <b>admin</b> creates and disables accounts, resets passwords and reads the audit log, and has no access to patient cases. Passwords are stored only as salted scrypt hashes; 5 wrong passwords lock the account for 15 minutes; a session ends after 30 minutes without activity; the session cookie is HttpOnly and SameSite=Strict, and the database keeps only a hash of each session token. Every login, failed login, case opened, answer changed, review and account change goes into an audit log (without patient names or passwords), and each case records who created it and who last reviewed it. Cases are stored on the same computer in a SQLite file. A hospital deployment would add single sign-on with the hospital login, two-factor authentication, HTTPS and an encrypted database, in line with India's Digital Personal Data Protection Act, 2023.",
   "related": [
    "tech_stack",
+   "future"
+  ]
+ },
+ {
+  "id": "ai_roles",
+  "topic": "Technical",
+  "q": [
+   "who uses the ai model",
+   "where is the ai in the roles",
+   "ai monitoring",
+   "how is the ai monitored",
+   "model version",
+   "which model made this result",
+   "how do radiologists check the ai",
+   "feedback loop",
+   "corrected confirmed escalated",
+   "live accuracy of the ai",
+   "does the ai learn from reviews"
+  ],
+  "a": "The <b>doctor</b> runs the AI: each new case runs the two X-ray models and the symptom fusion, and each answer re-runs the fusion. The <b>radiologist</b> checks it: they see the result read-only with a card showing where the symptoms changed the ranking, then <b>confirm</b> (the AI's first finding is right), <b>correct</b> (tick the right findings) or <b>escalate</b> (with a reason). The <b>admin</b> never runs it but watches the <b>AI monitoring</b> page: agreement rate and live Top-1 / Top-3 against the reviewers' labels, compared with the test set (38.2% / 66.6%), per finding, by week and by model version, with counts only and no patient data. Every case stores the model version that produced it. The reviews are collected for checking and later retraining; the AI does not change itself from them.",
+  "related": [
+   "security",
    "future"
   ]
  },

@@ -11,12 +11,12 @@ findings, explain the result, recommend the most useful next question, estimate 
 | Condition | Macro AUROC (95% CI) | Top-1 hit | Top-3 hit |
 |---|---|---|---|
 | Symptoms only | 0.670 (0.662–0.679) | 23.1% | 49.2% |
-| X-ray only | 0.741 (0.731–0.749) | 31.2% | 60.4% |
-| X-ray + shuffled symptoms (control) | 0.700 (0.690–0.708) | 26.4% | 54.6% |
-| **X-ray + symptoms** | **0.779 (0.770–0.787)** | **36.4%** | **65.3%** |
+| X-ray only | 0.757 (0.748–0.765) | 33.8% | 63.3% |
+| X-ray + shuffled symptoms (control) | 0.716 (0.706–0.725) | 29.1% | 56.8% |
+| **X-ray + symptoms** | **0.790 (0.782–0.798)** | **38.2%** | **66.6%** |
 
-Adding symptoms improves macro AUROC by **+0.038 (95% CI +0.032 to +0.044)**. The largest gain is for pneumonia
-(0.672 → 0.786), the finding the X-ray model handles worst. Full tables and charts: [`docs/results.md`](docs/results.md).
+Adding symptoms improves macro AUROC by **+0.033 (95% CI +0.027 to +0.038)**. The largest gain is for pneumonia
+(0.685 → 0.791), one of the findings the X-ray model handles worst. Full tables and charts: [`docs/results.md`](docs/results.md).
 
 ### Normal vs abnormal X-ray (added later; era-matched test set)
 
@@ -40,6 +40,9 @@ abnormal test X-rays come from the same patient-ID range, because image features
 - **Suggested tests**: when the top suspects are within 10 percentage points, tests that tell those diseases apart; otherwise first-line workup.
 - Pneumonia, consolidation and infiltration are shown as one "infection-type opacity" group because they look alike on X-ray.
 - Case history with clinician review, stored locally in SQLite.
+- **Accounts and roles**: login with hashed passwords, doctor / radiologist / admin roles, doctors see only their own
+  cases, radiologists review every case, admins manage accounts without seeing patient data, the reviewer of every
+  case is recorded, account lockout, session timeout and an audit log (see below).
 
 ## Run it on another laptop (no dataset or GPU needed)
 
@@ -66,6 +69,54 @@ python run.py            # opens http://localhost:8001
 Needs `models/image_model.pth`, `models/fusion_model.json` and `models/metrics.json` (produced by the pipeline below).
 Test-set examples in the app come from `Dataset/cache<size>/` (size of the X-ray model, see `models/image_training.json`).
 To work on the UI only, without models or a GPU, see `frontend/README.md` (mock mode).
+
+## Accounts and login
+
+The first time the app starts with no accounts, the login page asks you to create the **administrator** account.
+The admin then adds the other users on the **Admin** page; each gets a temporary password (shown once) and must choose
+their own at first login.
+
+| Role | Can do |
+|---|---|
+| Doctor (clinician) | create cases, answer the questions, see and review their own cases |
+| Radiologist / senior | see all cases; confirm, correct or escalate them (read-only report; cannot create cases or change answers) |
+| Admin | create and disable accounts, reset passwords, read the audit log; **no access to patient cases** |
+
+Each role lands on its own page after login (doctor: New case, radiologist: Worklist, admin: Admin) and only sees
+its own menu items. The rules are one table, `PERMISSIONS` in `backend/auth.py`, checked by every API route; pages
+a role does not use redirect to its start page. Because admins see no patient data, someone who both administers
+and treats patients uses two accounts.
+
+- Passwords are hashed (scrypt with a random salt, Python standard library: no extra package).
+- 5 wrong passwords lock the account for 15 minutes.
+- A session ends after 30 minutes without activity or 12 hours in total.
+- The session cookie is HttpOnly and SameSite=Strict; the database keeps only a hash of each session token.
+- The audit log records logins, failed logins, case creation, opening, answer changes, reviews and account changes,
+  without patient names or passwords.
+- Cases saved before accounts existed have no owner: only radiologists see them.
+- The login check costs about 0.5 ms per request; reading an X-ray is unchanged.
+- Tests: `python tests/test_auth.py` (uses a temporary database, never `database/cases.db`).
+- Behind HTTPS, set `CDSS_SECURE_COOKIE=1`. Forgotten passwords are reset by an admin; if the only admin forgets
+  theirs, delete the `users` and `sessions` tables from `database/cases.db` to run the first-time set-up again.
+
+## The AI and the roles
+
+| Role | How they use the AI |
+|---|---|
+| Doctor | runs it: each new case runs the X-ray models and the symptom fusion; each answer re-runs the fusion; opens Grad-CAM, LIME and SHAP |
+| Radiologist | checks it: sees the AI's result read-only, with a "where the symptoms changed the ranking" card, and confirms, corrects or escalates it |
+| Admin | never runs it; watches how it performs on the **AI monitoring** page (counts only, no patient data) |
+
+- **Which model**: every case stores the model version (first 8 characters of a SHA-256 over the model files) and the
+  AI's top 3 at creation. The report says "AI result by model … run by Dr …"; the audit log records it.
+- **Structured review**: *confirmed* = the AI's first finding is right; *corrected* = the reviewer ticks the right
+  finding(s) (any of the 13, or Normal alone); *escalated* = a reason is required. The AI's answer at review time
+  (after the doctor's answers) is stored next to the reviewer's label.
+- **AI monitoring** (radiologists and admins): agreement rate, live Top-1 / Top-3 against reviewers' labels compared
+  with the test set (38.2% / 66.6%), per finding, most corrected, most missed, by week and by model version.
+  By default only radiologists' reviews count; "All reviews" adds doctors' reviews of their own cases.
+- **Rate limit**: at most 10 new assessments per user per minute (each one runs the GPU); explanations are not limited.
+- Code: `backend/ai_tracking.py`; the models themselves are unchanged.
 
 ## Reproduce the pipeline
 
@@ -101,7 +152,9 @@ ml/
   xai.py                 Grad-CAM
   explain.py             SHAP (exact, fusion model) and LIME (X-ray model)
   cdss.py                joins everything into one assessment
-backend/                 FastAPI JSON API (docs/API.md) and SQLite case store; also serves frontend/
+backend/                 FastAPI JSON API (docs/API.md), SQLite case store, accounts (auth.py) and AI tracking
+                         (ai_tracking.py: model version, review labels, monitoring); also serves frontend/
+tests/test_auth.py       login, roles, case ownership, lockout, timeout and audit-log tests
 frontend/                static HTML/CSS/JS, one file per UI component, mock data for working
                          without the backend (see frontend/README.md)
 models/                  trained models, splits and metrics
@@ -109,16 +162,22 @@ docs/                    results, symptom table, figures
 scripts/preprocess_cache.py
 ```
 
-## Experiments that did not make the final model
+## X-ray model experiments
 
 | X-ray model | Validation macro AUROC |
 |---|---|
-| **DenseNet-121, ImageNet start (used)** | **0.745** |
+| DenseNet-121, ImageNet start (main model) | 0.745 |
 | ResNet-18, ImageNet start | 0.728 |
 | DenseNet-121, CheXpert-pretrained (TorchXRayVision) | 0.706 |
 | DenseNet-121, MIMIC-CXR-pretrained (TorchXRayVision) | 0.636 |
-| Average of DenseNet-121 + ResNet-18 | 0.749 (too small a gain to justify two models) |
-| DenseNet-121 at 320×320 instead of 224×224 | 0.748 (+0.002: no meaningful gain for 2× the compute) |
+| DenseNet-121 at 320×320 instead of 224×224 | 0.748 (alone: +0.002 over 224×224) |
+| **Average of DenseNet-121 224×224 + 320×320 (used)** | **0.758** |
+| Average of DenseNet-121 224 + 320 + ResNet-18 | 0.760 (+0.002 more for a third model: not worth it) |
+| Average of all four (adds CheXpert DenseNet) | 0.762 (needs the optional TorchXRayVision package) |
+
+The app averages the 13 disease scores of the two DenseNets (each reads the X-ray at its own training size). Grad-CAM,
+LIME and the normal check use the 224×224 model. On the test set this ensemble raised X-ray only from 0.741 to 0.757 and
+X-ray + symptoms from 0.779 to 0.790, improving all 13 findings; reading an X-ray takes about 20 ms on the GPU and 0.1 s on a CPU.
 
 Chest-X-ray pre-training from other hospitals transferred worse than ImageNet pre-training on this data, consistent
 with published work on cross-dataset generalisation of chest X-ray models.

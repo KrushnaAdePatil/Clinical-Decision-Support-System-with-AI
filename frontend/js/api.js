@@ -3,10 +3,22 @@
 
 import { API_BASE, MOCK } from "./config.js";
 
+// Pages that work without being logged in (they handle 401 themselves).
+const AUTH_PAGES = ["login.html"];
+
 async function request(path, options = {}) {
-  const res = await fetch(API_BASE + path, options);
+  // credentials: "include" sends the session cookie also when the frontend runs on another local port.
+  const res = await fetch(API_BASE + path, { credentials: "include", ...options });
   let body = null;
   try { body = await res.json(); } catch { /* not JSON */ }
+  const page = location.pathname.split("/").pop() || "index.html";
+  if (!AUTH_PAGES.includes(page) && (body?.code === "login_required" || body?.code === "password_change_required")) {
+    // Session ended (logout, 30 min idle, disabled account) or a temporary password must be changed:
+    // go to the login page and come back here afterwards.
+    const next = encodeURIComponent(page + location.search);
+    location.href = `login.html?next=${next}${body.code === "password_change_required" ? "&change=1" : ""}`;
+    await new Promise(() => {}); // never resolves: the page is being replaced
+  }
   if (!res.ok) throw new Error(body?.detail || body?.error || `Request failed (${res.status})`);
   return body;
 }
@@ -81,20 +93,68 @@ export const listCases = () => (MOCK ? mock("cases") : request("/api/cases"));
 /** One saved case with its full current assessment and images. */
 export const getCase = (caseId) => (MOCK ? mock("case") : request(`/api/cases/${caseId}`));
 
-/** Save a clinician review. status: confirmed | corrected | escalated | pending */
-export const saveReview = (caseId, status, notes) =>
-  MOCK ? Promise.resolve({ ok: true, status }) : request(`/api/cases/${caseId}/review`, json({ status, notes }));
+/** Save a clinician review. status: confirmed | corrected | escalated | pending.
+ *  extra: {labels: [...]} for corrected (13 diseases or "No_Finding"), {reason} for escalated.
+ *  Returns {ok, status, reviewed_by, labels, reason}. */
+export const saveReview = (caseId, status, notes, extra = {}) =>
+  MOCK ? Promise.resolve({ ok: true, status, labels: extra.labels || null, reason: extra.reason || null })
+    : request(`/api/cases/${caseId}/review`, json({ status, notes, ...extra }));
+
+/** Live AI performance against reviewers' labels (radiologists and admins). reviewers: "radiologist" | "all" */
+export const getMonitoring = (reviewers = "radiologist") => request(`/api/ai/monitoring?reviewers=${q(reviewers)}`);
 
 /** Test-set evaluation results. */
 export const getMetrics = () => (MOCK ? mock("metrics") : request("/api/metrics"));
 
 /** URL of an evaluation chart, e.g. figureUrl("auroc_by_condition.png"). */
-export const figureUrl = (name) => (MOCK ? new URL(`../mock/figures/${name}`, import.meta.url).href : `${API_BASE}/figures/${name}`);
+export const figureUrl = (name) => (MOCK ? new URL(`../mock/figures/${name}`, import.meta.url).href : new URL(`../img/figures/${name}`, import.meta.url).href);
 
 /** Project chatbot. caseId (optional) lets it explain that case. Returns {answer (HTML), related: [{id, question}], source}. */
 export const chat = (message, caseId) =>
   MOCK ? Promise.resolve({ answer: "Mock mode: the chatbot needs the backend (<code>python run.py</code>).", related: [], source: "mock" })
     : request("/api/chat", json({ message, case_id: caseId ?? null }));
+
+// ------------------------------------------------------------------ accounts (backend/auth.py)
+const MOCK_USER = { id: 0, username: "mock", full_name: "Mock user", role: "admin", must_change_password: false };
+
+/** {setup_required, user (or null), idle_minutes, min_password}. Works without logging in. */
+export const authStatus = () =>
+  MOCK ? Promise.resolve({ setup_required: false, user: MOCK_USER, idle_minutes: 30, min_password: 8 }) : request("/api/auth/status");
+
+/** Log in; sets the session cookie. Returns {user}. */
+export const login = (username, password) => request("/api/auth/login", json({ username, password }));
+
+/** First run only: create the first admin account and log in. Returns {user}. */
+export const setupAdmin = (username, full_name, password) => request("/api/auth/setup", json({ username, full_name, password }));
+
+export const logout = () => (MOCK ? Promise.resolve({ ok: true }) : request("/api/auth/logout", { method: "POST" }));
+
+/** Change the logged-in user's password. Returns {user}. */
+export const changePassword = (old_password, new_password) => request("/api/auth/password", json({ old_password, new_password }));
+
+/** Admin: {users: [...], roles: [...]} */
+export const listUsers = () => request("/api/admin/users");
+
+/** Admin: create an account. Returns {user, temporary_password}. */
+export const createUser = (username, full_name, role) => request("/api/admin/users", json({ username, full_name, role }));
+
+/** Your own account, with its profile. Returns {user}. */
+export const getMe = () => request("/api/auth/me");
+
+/** Change your own profile fields ({hospital, email, ...}; not name or registration number). Returns {user}. */
+export const updateProfile = (fields) =>
+  request("/api/auth/profile", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(fields) });
+
+/** Admin: change {role, active, full_name, profile: {...}} of an account. Returns {user}. */
+export const updateUser = (id, changes) =>
+  request(`/api/admin/users/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(changes) });
+
+/** Admin: new temporary password for an account. Returns {temporary_password}. */
+export const resetPassword = (id) => request(`/api/admin/users/${id}/reset-password`, { method: "POST" });
+
+/** Admin: audit log, newest first. Returns {entries: [...]} */
+export const auditLog = ({ limit = 200, action = "", username = "" } = {}) =>
+  request(`/api/admin/audit?limit=${limit}&action=${q(action)}&username=${q(username)}`);
 
 /** Starter questions for the chatbot: {suggestions: [...]} */
 export const chatSuggestions = (onCase) =>
