@@ -11,6 +11,7 @@ API:    POST /api/assess                 X-ray + patient + answers -> full asses
         GET  /api/symptoms, /api/samples, /api/metrics, /api/health
 Login:  POST /api/auth/login, /api/auth/logout, /api/auth/setup (first admin), /api/auth/password
         GET  /api/auth/status, /api/auth/me
+AI:     GET  /api/ai/monitoring        live AI performance against reviewers' labels (radiologist, admin)
 Admin:  GET/POST /api/admin/users, PATCH /api/admin/users/{id}, POST /api/admin/users/{id}/reset-password,
         GET  /api/admin/audit
 Every /api route except health, auth/status, auth/login and auth/setup needs a logged-in session (backend/auth.py).
@@ -18,6 +19,9 @@ Doctors create and answer their own cases; radiologists see and review all cases
 """
 
 import csv
+import threading
+import time
+from collections import defaultdict, deque
 import json
 import os
 import sys
@@ -35,6 +39,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "ml"))
 sys.path.insert(0, str(ROOT / "backend"))
 
+import ai_tracking  # noqa: E402
 import auth  # noqa: E402
 import database as db  # noqa: E402
 from chatbot import ProjectGuide  # noqa: E402
@@ -48,6 +53,7 @@ db.init_db()
 auth.init_db()
 auth.purge_expired_sessions()
 engine = CDSS()
+MODEL = ai_tracking.model_info(ROOT / "models", engine)  # version fingerprint of the loaded models
 guide = ProjectGuide(engine, db.get_case)  # offline project chatbot (backend/chatbot.py)
 # Test-set examples at the model's input size. A fresh clone has no Dataset/ folder, so it falls back to
 # the small samples/ folder in the repository (one example per disease plus one normal; scripts/export_samples.py).
@@ -121,6 +127,7 @@ FORBIDDEN = {
     "case.create": "Only doctors create cases.",
     "case.answer": "Only the treating doctor changes the answers; radiologists review the result.",
     "case.review": "Your role cannot review cases.",
+    "ai.monitor": "Only radiologists and administrators see AI monitoring.",
     "users.manage": "Only administrators manage accounts.",
     "audit.read": "Only administrators read the audit log.",
 }
@@ -131,6 +138,25 @@ def _require(request: Request, permission: str) -> dict:
     if not auth.can(user, permission):
         raise HTTPException(403, FORBIDDEN.get(permission, "Your role does not allow this."))
     return user
+
+
+# New assessments per user per minute. Each one runs the X-ray models on the GPU; a stuck button or a script
+# must not starve the other users. Explanations and answer changes are not limited.
+ASSESS_PER_MINUTE = 10
+_recent_assess = defaultdict(deque)
+_rate_lock = threading.Lock()
+
+
+def _check_rate(user: dict):
+    now = time.monotonic()
+    with _rate_lock:
+        q = _recent_assess[user["id"]]
+        while q and now - q[0] > 60:
+            q.popleft()
+        if len(q) >= ASSESS_PER_MINUTE:
+            wait = int(60 - (now - q[0])) + 1
+            raise HTTPException(429, f"Too many new cases in one minute ({ASSESS_PER_MINUTE}). Try again in {wait} s.")
+        q.append(now)
 
 
 def _case_for(request: Request, case_id: int) -> dict:
@@ -178,7 +204,7 @@ SAMPLE_FILES = {s["file"] for s in SAMPLES}
 # ------------------------------------------------------------------ API
 @app.get("/api/health")
 def health():
-    return {"ok": True, "device": str(engine.device), "classes": len(CLASSES)}
+    return {"ok": True, "device": str(engine.device), "classes": len(CLASSES), "model_version": MODEL["version"]}
 
 
 @app.get("/api/symptoms")
@@ -220,7 +246,7 @@ async def assess(
     patient_sex: str = Form(""),
     history: str = Form(""),
 ):
-    _require(request, "case.create")
+    _check_rate(_require(request, "case.create"))
     if image is not None and image.filename:
         content = await image.read()
         if not content:
@@ -251,9 +277,14 @@ async def assess(
     result, gray, logits = engine.full_assessment(pil, parsed, age)
     stored = {k: v for k, v in result.items() if k not in ("image", "heatmap")}
     user = _user(request)
-    case_id, case_ref = db.save_case(patient, image_name, gray, logits, result["answers"], stored, created_by=user["id"])
-    auth.audit(user, "case_create", case_id, f"{case_ref}; lead {result['lead']['disease']}", _ip(request))
-    return {"case_id": case_id, "case_ref": case_ref, "patient": patient, **result}
+    snap = ai_tracking.snapshot(result)
+    case_id, case_ref = db.save_case(patient, image_name, gray, logits, result["answers"], stored, created_by=user["id"],
+                                     model_version=MODEL["version"], ai_snapshot=snap)
+    auth.audit(user, "case_create", case_id,
+               f"{case_ref}; AI model {MODEL['version']}: {', '.join(snap['ranking'])}", _ip(request))
+    ai = {"model_version": MODEL["version"], "model": MODEL["description"], "run_by": user["full_name"],
+          "snapshot": snap, "review_labels": None, "review_reason": None}
+    return {"case_id": case_id, "case_ref": case_ref, "patient": patient, "created_by": user["full_name"], "ai": ai, **result}
 
 
 @app.post("/api/cases/{case_id}/answers")
@@ -307,6 +338,21 @@ def _name_of(user_id):
     return u["full_name"] if u else None
 
 
+def _ai_block(case: dict) -> dict:
+    """Which model produced the case, who ran it, what it said, and the reviewer's labels."""
+    version = case.get("model_version")
+    return {
+        "model_version": version,
+        "model": MODEL["description"] if version == MODEL["version"] else
+                 ("an earlier model version" if version else "recorded before model tracking"),
+        "current_model": version == MODEL["version"],
+        "run_by": _name_of(case.get("created_by")),
+        "snapshot": case.get("ai_snapshot"),
+        "review_labels": case.get("review_labels"),
+        "review_reason": case.get("review_reason"),
+    }
+
+
 @app.get("/api/cases/{case_id}")
 def case_detail(case_id: int, request: Request):
     from xai import gray_png_b64
@@ -322,7 +368,7 @@ def case_detail(case_id: int, request: Request):
         "image_name": case["image_name"], "review_status": case["review_status"],
         "clinician_notes": case["clinician_notes"], "image": gray_png_b64(case["gray"]),
         "created_by": _name_of(case.get("created_by")), "reviewed_by": _name_of(case.get("reviewed_by")),
-        "reviewed_at": case.get("reviewed_at"),
+        "reviewed_at": case.get("reviewed_at"), "ai": _ai_block(case),
         "heatmap": engine.heatmap(case["gray"], result["lead"]["disease"]),
         "warnings": [], **result,
     }
@@ -336,9 +382,42 @@ async def review(case_id: int, request: Request):
         raise HTTPException(400, f"status must be one of {sorted(db.REVIEW_STATUSES)}")
     user = _require(request, "case.review")
     case = _case_for(request, case_id)
-    db.update_review(case_id, status, str(body.get("notes", ""))[:2000], reviewer_id=user["id"])
-    auth.audit(user, "case_review", case_id, f"{case['review_status']} -> {status}", _ip(request))
-    return {"ok": True, "status": status, "reviewed_by": user["full_name"]}
+    # What the AI says now (after the answers) is what the reviewer judged.
+    current = ai_tracking.snapshot(engine.assess(case["image_logits"], case["answers"]))
+    labels, reason = None, str(body.get("reason") or "").strip()[:300]
+    if status == "confirmed":
+        labels = [current["ranking"][0]]  # the AI's first finding is right
+    elif status == "corrected":
+        try:
+            labels = ai_tracking.clean_labels(body.get("labels"))
+        except ValueError as e:
+            raise HTTPException(400, str(e))
+    elif status == "escalated" and not reason:
+        raise HTTPException(400, "Give a short reason for escalating.")
+    if status != "escalated":
+        reason = ""
+    db.update_review(case_id, status, str(body.get("notes", ""))[:2000], reviewer_id=user["id"], reviewer_role=user["role"],
+                     labels=labels, reason=reason, ai_at_review=current if status != "pending" else None)
+    detail = f"{case['review_status']} -> {status}; AI: {', '.join(current['ranking'])}"
+    if labels:
+        detail += f"; correct: {', '.join(labels)}"
+    auth.audit(user, "case_review", case_id, detail, _ip(request))
+    return {"ok": True, "status": status, "reviewed_by": user["full_name"], "labels": labels, "reason": reason or None}
+
+
+@app.get("/api/ai/monitoring")
+def ai_monitoring(request: Request, reviewers: str = "radiologist"):
+    """How the AI does in real use, measured against reviewers' labels. Counts only: no patient data."""
+    _require(request, "ai.monitor")
+    role = None if reviewers == "all" else "radiologist"
+    out = ai_tracking.monitoring(db.review_rows(), role)
+    out["model"] = MODEL
+    test = ROOT / "models" / "metrics.json"
+    if test.exists():
+        cond = json.loads(test.read_text()).get("conditions", {}).get("xray_symptoms", {})
+        if cond:
+            out["test_set"] = {"top1": round(100 * cond["top1_hit"], 1), "top3": round(100 * cond["top3_hit"], 1)}
+    return out
 
 
 @app.get("/api/metrics")

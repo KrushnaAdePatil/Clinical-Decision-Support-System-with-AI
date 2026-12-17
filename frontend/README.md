@@ -27,6 +27,7 @@ frontend/
   method.html        how it works
   login.html         log in, first-time admin set-up, password change (js/pages/login.js)
   admin.html         accounts and audit log, admins only (js/pages/admin.js)
+  monitoring.html    AI monitoring: live accuracy against reviewers' labels, radiologists and admins (js/pages/monitoring.js)
   css/style.css      all styling; colours are CSS variables at the top (:root)
   js/config.js       API_BASE and mock switch
   js/api.js          every backend call (one function per endpoint)

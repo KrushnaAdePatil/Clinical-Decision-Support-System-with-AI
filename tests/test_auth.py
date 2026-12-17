@@ -1,4 +1,5 @@
-"""Tests for accounts, sessions, roles, case ownership and the audit log.
+"""Tests for accounts, sessions, roles, case ownership, the audit log and AI tracking (model version,
+structured reviews, AI monitoring, rate limit).
 
 Uses a temporary database, never database/cases.db. Run:   python tests/test_auth.py
 (also works with pytest). Loads the real models once, so it takes about 10-20 s.
@@ -18,6 +19,7 @@ sys.path.insert(0, str(ROOT))
 
 from fastapi.testclient import TestClient  # noqa: E402
 
+import backend.app as appmod  # noqa: E402
 from backend.app import SAMPLE_FILES, app  # noqa: E402
 import auth  # noqa: E402
 import database as db  # noqa: E402
@@ -155,8 +157,9 @@ def run():
     r = rad.post(f"/api/cases/{ida}/answers", json={"answers": {"cough": 1}})
     assert r.status_code == 403 and "treating doctor" in r.json()["detail"]
     ok(rad.get(f"/api/cases/{ida}/heatmap?disease={disease}"))
-    for status in ("corrected", "escalated"):
-        assert ok(rad.post(f"/api/cases/{ida}/review", json={"status": status, "notes": "x"}))["status"] == status
+    r1 = ok(rad.post(f"/api/cases/{ida}/review", json={"status": "corrected", "notes": "x", "labels": ["Effusion", "Edema"]}))
+    assert r1["labels"] == ["Effusion", "Edema"]
+    assert ok(rad.post(f"/api/cases/{ida}/review", json={"status": "escalated", "reason": "needs CT"}))["reason"] == "needs CT"
     # admin: accounts and audit log only, no patient data
     assert admin.get("/api/cases").status_code == 403
     for path in (f"/api/cases/{ida}", f"/api/cases/{ida}/shap?disease={disease}"):
@@ -165,7 +168,49 @@ def run():
     assert admin.post(f"/api/cases/{ida}/review", json={"status": "confirmed", "notes": ""}).status_code == 403
     assert case_a["case_ref"] not in ok(admin.post("/api/chat", json={"message": "explain this case", "case_id": ida}))["answer"]
     # doctor: no admin functions (checked above), reviews own case with any status
-    ok(doc_a.post(f"/api/cases/{ida}/review", json={"status": "escalated", "notes": "please check"}))
+    ok(doc_a.post(f"/api/cases/{ida}/review", json={"status": "escalated", "notes": "please check", "reason": "unsure"}))
+
+    # --- AI tracking: which model, what it said, the reviewer's labels
+    version = ok(client().get("/api/health"))["model_version"]
+    assert len(version) == 8 and case_a["ai"]["model_version"] == version
+    assert len(case_a["ai"]["snapshot"]["ranking"]) == 3 and case_a["ai"]["run_by"] == "Dr.A"
+    d = ok(rad.get(f"/api/cases/{ida}"))["ai"]
+    assert d["current_model"] and d["run_by"] == "Dr.A" and d["snapshot"]["ranking"] == case_a["ai"]["snapshot"]["ranking"]
+    assert d["review_reason"] == "unsure" and d["review_labels"] is None  # escalated: no label
+    # structured review rules
+    bad = [{"status": "corrected"}, {"status": "corrected", "labels": []}, {"status": "corrected", "labels": ["Flu"]},
+           {"status": "corrected", "labels": ["No_Finding", "Edema"]}, {"status": "escalated", "reason": "  "}]
+    for body in bad:
+        assert rad.post(f"/api/cases/{ida}/review", json=body).status_code == 400, body
+    conf = ok(rad.post(f"/api/cases/{idb}/review", json={"status": "confirmed"}))
+    ai_first = ok(rad.get(f"/api/cases/{idb}"))["diseases"][0]["disease"]
+    normal = ok(rad.get(f"/api/cases/{idb}"))["normal"]
+    assert conf["labels"] == (["No_Finding"] if normal and normal["likely_normal"] else [ai_first])
+    ok(rad.post(f"/api/cases/{ida}/review", json={"status": "corrected", "labels": ["No_Finding"]}))
+    # monitoring: radiologists and admins, counts only
+    assert doc_a.get("/api/ai/monitoring").status_code == 403
+    m = ok(rad.get("/api/ai/monitoring"))
+    assert m["overall"]["n"] == 2 and m["overall"]["agreement"] == 50.0, m["overall"]
+    assert m["test_set"]["top1"] == 38.2 and m["model"]["version"] == version
+    assert m["most_missed"][0]["finding"] == "No_Finding" or m["most_corrected"]
+    m_all = ok(admin.get("/api/ai/monitoring?reviewers=all"))
+    assert m_all["status_counts"] == m["status_counts"]  # every review so far was by the radiologist
+    assert "Test Patient" not in str(m_all) and "Dr.A" not in str(m_all)
+    ok(doc_a.post(f"/api/cases/{ida}/review", json={"status": "confirmed"}))
+    assert ok(admin.get("/api/ai/monitoring?reviewers=all"))["overall"]["n"] == 2
+    assert ok(admin.get("/api/ai/monitoring"))["overall"]["n"] == 1  # the doctor's own review is not a radiologist's
+    # pages
+    page = lambda c, path: c.get(path, follow_redirects=False)  # noqa: E731
+    assert page(rad, "/monitoring.html").status_code == 200 and page(admin, "/monitoring.html").status_code == 200
+    assert page(doc_a, "/monitoring.html").headers["location"] == "/index.html"
+    # rate limit on new assessments
+    old_limit, appmod.ASSESS_PER_MINUTE = appmod.ASSESS_PER_MINUTE, 2
+    appmod._recent_assess.clear()
+    new_case(doc_b); new_case(doc_b)
+    r = doc_b.post("/api/assess", data={"sample": SAMPLE, "answers": "{}"})
+    assert r.status_code == 429 and "Try again" in r.json()["detail"]
+    ok(doc_b.get(f"/api/cases/{idb}/shap?disease={disease}"))  # explanations are not limited
+    appmod.ASSESS_PER_MINUTE = old_limit
     # each role lands on its own page and is sent away from pages it does not use
     home = lambda c, page: c.get(page, follow_redirects=False)  # noqa: E731
     assert home(admin, "/worklist.html").headers["location"] == "/admin.html"
@@ -180,7 +225,7 @@ def run():
         assert home(c, "/evaluation.html").status_code == 200
     who = {u["username"]: u for u in (ok(c.get("/api/auth/me"))["user"] for c in (admin, rad, doc_a))}
     assert who["admin"]["home"] == "admin.html" and who["rad"]["home"] == "worklist.html" and who["dr.a"]["home"] == "index.html"
-    assert who["rad"]["permissions"] == ["case.read_all", "case.review"]
+    assert who["rad"]["permissions"] == ["ai.monitor", "case.read_all", "case.review"]
     assert "case.create" in who["dr.a"]["permissions"] and "users.manage" in who["admin"]["permissions"]
 
     # chatbot does not explain another doctor's case
@@ -243,6 +288,7 @@ def run():
               "password_change", "case_create", "case_view", "case_answers", "case_review"):
         assert a in actions, a
     text = str(entries)
+    assert any(e["action"] == "case_create" and version in e["detail"] for e in entries)
     assert "Test Patient" not in text and PW not in text and "another-pass-2" not in text
     reviewers = {e["username"] for e in ok(admin.get("/api/admin/audit?action=case_review"))["entries"]}
     assert reviewers == {"rad", "dr.a"}, reviewers

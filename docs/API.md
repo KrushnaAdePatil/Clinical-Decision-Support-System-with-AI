@@ -21,14 +21,15 @@ Pleural_Thickening, Pneumonia, Pneumothorax. Each disease is scored independentl
 | GET | `/api/symptoms` | – | `{symptoms: [{id, label, detail}]}`, 17 questions | symptoms.json |
 | GET | `/api/samples` | – | `{samples: [{disease, label, file}]}`, one test image per disease | samples.json |
 | GET | `/api/samples/{file}` | – | the JPEG image | sample.jpg |
-| POST | `/api/assess` | multipart: `image` (file) **or** `sample` (file from /api/samples), `answers` (JSON string), `patient_name`, `patient_age`, `patient_sex` (F/M), `history` | **Assessment result** (saves a new case) | assess.json |
+| POST | `/api/assess` (doctors; 10 per minute, then `429`) | multipart: `image` (file) **or** `sample` (file from /api/samples), `answers` (JSON string), `patient_name`, `patient_age`, `patient_sex` (F/M), `history` | **Assessment result** (saves a new case) | assess.json |
 | POST | `/api/cases/{id}/answers` | JSON `{answers: {symptom_id: true/false/null}}`, only the changed ones | Assessment result **without** `image`, `heatmap`, `warnings`, `patient` | answers.json |
 | GET | `/api/cases/{id}/heatmap?disease=X` | – | `{disease, png, empty}` Grad-CAM overlay; `png` is a data URL | heatmap.json |
 | GET | `/api/cases/{id}/lime?disease=X` | – | `{disease, png, r2, regions: [{region, weight, effect}], grid, samples}` (1–3 s) | lime.json |
 | GET | `/api/cases/{id}/shap?disease=X` | – | **SHAP object** (below) | shap.json |
 | GET | `/api/cases` | – | `{scope: mine/all, cases: [{id, case_ref, created_at, patient_name, patient_age, patient_sex, image_name, lead, lead_final, triage, review_status, created_by, created_by_name}]}`; doctors get only their own | cases.json |
-| GET | `/api/cases/{id}` | – | full Assessment result + `review_status`, `clinician_notes`, `created_by`, `reviewed_by` (names), `reviewed_at` | case.json |
-| POST | `/api/cases/{id}/review` | JSON `{status: confirmed/corrected/escalated/pending, notes}` | `{ok, status, reviewed_by}` | – |
+| GET | `/api/cases/{id}` | – | full Assessment result + `review_status`, `clinician_notes`, `created_by`, `reviewed_by` (names), `reviewed_at`, `ai: {model_version, model, current_model, run_by, snapshot: {ranking, final, xray_top, normal, likely_normal, answered}, review_labels, review_reason}` | case.json |
+| POST | `/api/cases/{id}/review` | JSON `{status: confirmed/corrected/escalated/pending, notes, labels?, reason?}`: `labels` (13 disease ids or `"No_Finding"` alone) required for corrected, `reason` for escalated | `{ok, status, reviewed_by, labels, reason}`; confirmed stores the AI's first finding as the label | – |
+| GET | `/api/ai/monitoring?reviewers=radiologist\|all` | radiologist, admin | – | `{overall: {n, agreement, top1, top3}, status_counts, per_finding, most_corrected, most_missed, weekly, by_model, model, test_set}`; counts only |
 | GET | `/api/metrics` | – | test-set evaluation (see `models/metrics.json`) | metrics.json |
 | POST | `/api/chat` | JSON `{message, case_id?}` | `{answer (HTML), source: knowledge/case/fallback, topic, related: [{id, question}]}` | – |
 | GET | `/api/chat/suggestions?on_case=true` | – | `{suggestions: [...]}` | – |
@@ -59,8 +60,8 @@ is never sent; it also carries `permissions` and `home` (the role's start page).
 | Role | Permissions | Start page |
 |---|---|---|
 | doctor | `case.create`, `case.answer`, `case.review`, `case.read_own` | index.html |
-| radiologist | `case.read_all`, `case.review` | worklist.html |
-| admin | `users.manage`, `audit.read` (no case access) | admin.html |
+| radiologist | `case.read_all`, `case.review`, `ai.monitor` | worklist.html |
+| admin | `users.manage`, `audit.read`, `ai.monitor` (no case access) | admin.html |
 
 Rules: passwords at least 8 characters, hashed with scrypt and a random salt; 5 wrong passwords lock the account for
 15 minutes; a session ends after 30 minutes idle or 12 hours in total; the cookie is `HttpOnly` and `SameSite=Strict`

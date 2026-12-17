@@ -27,13 +27,13 @@ ROLES = ("doctor", "radiologist", "admin")
 HOME_PAGE = {"doctor": "index.html", "radiologist": "worklist.html", "admin": "admin.html"}
 PAGES = {
     "doctor": {"index.html", "worklist.html", "evaluation.html", "method.html"},
-    "radiologist": {"index.html", "worklist.html", "evaluation.html", "method.html"},  # index.html: open a case only
-    "admin": {"admin.html", "evaluation.html", "method.html"},
+    "radiologist": {"index.html", "worklist.html", "monitoring.html", "evaluation.html", "method.html"},  # index: open a case
+    "admin": {"admin.html", "monitoring.html", "evaluation.html", "method.html"},
 }
 PERMISSIONS = {
     "doctor": {"case.create", "case.answer", "case.review", "case.read_own"},
-    "radiologist": {"case.read_all", "case.review"},
-    "admin": {"users.manage", "audit.read"},
+    "radiologist": {"case.read_all", "case.review", "ai.monitor"},
+    "admin": {"users.manage", "audit.read", "ai.monitor"},  # AI monitoring shows counts only, no patient data
 }
 SESSION_COOKIE = "cdss_session"
 IDLE_MINUTES = 30

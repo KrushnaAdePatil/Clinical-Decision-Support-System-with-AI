@@ -342,3 +342,15 @@ tr.inactive td { opacity: .5; }
 .role-pill.admin { color: var(--ember); border-color: rgba(251, 191, 36, .5); }
 .role-pill.radiologist { color: var(--pulse); border-color: rgba(56, 189, 248, .5); }
 @media print { .user-box { display: none; } }
+
+/* ---------- AI review and monitoring ---------- */
+.label-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: .2rem .8rem; }
+.label-opt { display: flex; align-items: center; gap: .45rem; margin: 0; color: var(--snow); font-size: .86rem; cursor: pointer; }
+.label-opt input { width: auto; margin: 0; }
+.focus-card { border-color: rgba(56, 189, 248, .35); }
+.focus-card p { margin: .3rem 0; }
+.focus-list { margin: .4rem 0; padding-left: 1.2rem; line-height: 1.7; }
+.kpi .cmp { font-size: .74rem; color: var(--dim); margin-top: .25rem; }
+.meter { height: 8px; background: var(--raised); border-radius: 4px; overflow: hidden; min-width: 120px; }
+.meter > span { display: block; height: 100%; background: var(--pulse); }
+@media print { .focus-card { display: none; } }

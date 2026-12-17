@@ -13,7 +13,7 @@ import { userReady, can } from "../layout.js";
 const SCREENS = { 2: firstRead, 3: questions, 4: report };
 // Fields an answer update does not return (or that are only kept in the browser).
 const KEEP = ["case_id", "case_ref", "created_at", "image", "heatmap", "warnings", "patient",
-  "review_status", "clinician_notes", "created_by", "reviewed_by", "reviewed_at", "camCache", "limeCache", "explainDisease"];
+  "review_status", "clinician_notes", "created_by", "reviewed_by", "reviewed_at", "ai", "camCache", "limeCache", "explainDisease"];
 
 const $ = (id) => document.getElementById(id);
 const state = { step: 1, result: null, skipped: new Set(), questionMode: "one" };

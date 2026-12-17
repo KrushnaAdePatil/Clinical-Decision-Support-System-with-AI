@@ -676,6 +676,28 @@
   ]
  },
  {
+  "id": "ai_roles",
+  "topic": "Technical",
+  "q": [
+   "who uses the ai model",
+   "where is the ai in the roles",
+   "ai monitoring",
+   "how is the ai monitored",
+   "model version",
+   "which model made this result",
+   "how do radiologists check the ai",
+   "feedback loop",
+   "corrected confirmed escalated",
+   "live accuracy of the ai",
+   "does the ai learn from reviews"
+  ],
+  "a": "The <b>doctor</b> runs the AI: each new case runs the two X-ray models and the symptom fusion, and each answer re-runs the fusion. The <b>radiologist</b> checks it: they see the result read-only with a card showing where the symptoms changed the ranking, then <b>confirm</b> (the AI's first finding is right), <b>correct</b> (tick the right findings) or <b>escalate</b> (with a reason). The <b>admin</b> never runs it but watches the <b>AI monitoring</b> page: agreement rate and live Top-1 / Top-3 against the reviewers' labels, compared with the test set (38.2% / 66.6%), per finding, by week and by model version, with counts only and no patient data. Every case stores the model version that produced it. The reviews are collected for checking and later retraining; the AI does not change itself from them.",
+  "related": [
+   "security",
+   "future"
+  ]
+ },
+ {
   "id": "tech_stack",
   "topic": "Technical",
   "q": [

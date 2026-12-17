@@ -99,6 +99,25 @@ and treats patients uses two accounts.
 - Behind HTTPS, set `CDSS_SECURE_COOKIE=1`. Forgotten passwords are reset by an admin; if the only admin forgets
   theirs, delete the `users` and `sessions` tables from `database/cases.db` to run the first-time set-up again.
 
+## The AI and the roles
+
+| Role | How they use the AI |
+|---|---|
+| Doctor | runs it: each new case runs the X-ray models and the symptom fusion; each answer re-runs the fusion; opens Grad-CAM, LIME and SHAP |
+| Radiologist | checks it: sees the AI's result read-only, with a "where the symptoms changed the ranking" card, and confirms, corrects or escalates it |
+| Admin | never runs it; watches how it performs on the **AI monitoring** page (counts only, no patient data) |
+
+- **Which model**: every case stores the model version (first 8 characters of a SHA-256 over the model files) and the
+  AI's top 3 at creation. The report says "AI result by model … run by Dr …"; the audit log records it.
+- **Structured review**: *confirmed* = the AI's first finding is right; *corrected* = the reviewer ticks the right
+  finding(s) (any of the 13, or Normal alone); *escalated* = a reason is required. The AI's answer at review time
+  (after the doctor's answers) is stored next to the reviewer's label.
+- **AI monitoring** (radiologists and admins): agreement rate, live Top-1 / Top-3 against reviewers' labels compared
+  with the test set (38.2% / 66.6%), per finding, most corrected, most missed, by week and by model version.
+  By default only radiologists' reviews count; "All reviews" adds doctors' reviews of their own cases.
+- **Rate limit**: at most 10 new assessments per user per minute (each one runs the GPU); explanations are not limited.
+- Code: `backend/ai_tracking.py`; the models themselves are unchanged.
+
 ## Reproduce the pipeline
 
 The dataset is the Kaggle copy of NIH ChestX-ray14 with `XRays/train/<Disease>/` and `XRays/test/<Disease>/` folders.
@@ -133,7 +152,8 @@ ml/
   xai.py                 Grad-CAM
   explain.py             SHAP (exact, fusion model) and LIME (X-ray model)
   cdss.py                joins everything into one assessment
-backend/                 FastAPI JSON API (docs/API.md), SQLite case store and accounts (auth.py); also serves frontend/
+backend/                 FastAPI JSON API (docs/API.md), SQLite case store, accounts (auth.py) and AI tracking
+                         (ai_tracking.py: model version, review labels, monitoring); also serves frontend/
 tests/test_auth.py       login, roles, case ownership, lockout, timeout and audit-log tests
 frontend/                static HTML/CSS/JS, one file per UI component, mock data for working
                          without the backend (see frontend/README.md)

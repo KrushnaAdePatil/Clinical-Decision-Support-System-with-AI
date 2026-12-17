@@ -93,9 +93,15 @@ export const listCases = () => (MOCK ? mock("cases") : request("/api/cases"));
 /** One saved case with its full current assessment and images. */
 export const getCase = (caseId) => (MOCK ? mock("case") : request(`/api/cases/${caseId}`));
 
-/** Save a clinician review. status: confirmed | corrected | escalated | pending */
-export const saveReview = (caseId, status, notes) =>
-  MOCK ? Promise.resolve({ ok: true, status }) : request(`/api/cases/${caseId}/review`, json({ status, notes }));
+/** Save a clinician review. status: confirmed | corrected | escalated | pending.
+ *  extra: {labels: [...]} for corrected (13 diseases or "No_Finding"), {reason} for escalated.
+ *  Returns {ok, status, reviewed_by, labels, reason}. */
+export const saveReview = (caseId, status, notes, extra = {}) =>
+  MOCK ? Promise.resolve({ ok: true, status, labels: extra.labels || null, reason: extra.reason || null })
+    : request(`/api/cases/${caseId}/review`, json({ status, notes, ...extra }));
+
+/** Live AI performance against reviewers' labels (radiologists and admins). reviewers: "radiologist" | "all" */
+export const getMonitoring = (reviewers = "radiologist") => request(`/api/ai/monitoring?reviewers=${q(reviewers)}`);
 
 /** Test-set evaluation results. */
 export const getMetrics = () => (MOCK ? mock("metrics") : request("/api/metrics"));

@@ -10,6 +10,7 @@ import { esc } from "./util.js";
 const PAGES = [
   ["index.html", "New case", "case.create"],
   ["worklist.html", "Worklist", "cases"],
+  ["monitoring.html", "AI monitoring", "ai.monitor"],
   ["admin.html", "Admin", "users.manage"],
   ["evaluation.html", "Evaluation", null],
   ["method.html", "How it works", null],

@@ -4,7 +4,10 @@ Each case keeps the grayscale X-ray (at the model's input size) and the X-ray mo
 answers can be changed and heatmaps regenerated without the original upload.
 
 Accounts, sessions and the audit log live in the same file (backend/auth.py). Each case records who
-created it (created_by) and who last reviewed it (reviewed_by, reviewed_at).
+created it (created_by) and who last reviewed it (reviewed_by, reviewed_at, reviewed_role).
+AI tracking (backend/ai_tracking.py): model_version and ai_snapshot (what the AI said when the case was created),
+review_labels (the reviewer's correct findings), review_reason (why it was escalated) and ai_at_review (what the
+AI said when it was reviewed, after the answers).
 Set CDSS_DB to use another database file (the tests do).
 """
 
@@ -50,22 +53,26 @@ def init_db():
         )""")
         # Columns added with accounts; older databases get them here (existing cases keep NULL = no owner).
         have = {r["name"] for r in conn.execute("PRAGMA table_info(cases)")}
-        for col, kind in (("created_by", "INTEGER"), ("reviewed_by", "INTEGER"), ("reviewed_at", "TEXT")):
+        for col, kind in (("created_by", "INTEGER"), ("reviewed_by", "INTEGER"), ("reviewed_at", "TEXT"),
+                          ("reviewed_role", "TEXT"), ("model_version", "TEXT"), ("ai_snapshot", "TEXT"),
+                          ("review_labels", "TEXT"), ("review_reason", "TEXT"), ("ai_at_review", "TEXT")):
             if col not in have:
                 conn.execute(f"ALTER TABLE cases ADD COLUMN {col} {kind}")
 
 
 def save_case(patient: dict, image_name: str, gray: np.ndarray, logits, answers: dict, result: dict,
-              created_by: int | None = None) -> tuple:
+              created_by: int | None = None, model_version: str | None = None, ai_snapshot: dict | None = None) -> tuple:
     with _connect() as conn:
         cur = conn.execute(
             """INSERT INTO cases (created_at, patient_name, patient_age, patient_sex, history, image_name,
-                                  gray, image_logits, answers, result, lead, lead_final, triage, created_by)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                                  gray, image_logits, answers, result, lead, lead_final, triage, created_by,
+                                  model_version, ai_snapshot)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
             (datetime.now().isoformat(timespec="seconds"), patient.get("name"), patient.get("age"),
              patient.get("sex"), patient.get("history"), image_name, gray.astype(np.uint8).tobytes(),
              json.dumps([float(v) for v in logits]), json.dumps(answers), json.dumps(result),
-             _lead(result)["key"], _lead(result)["final"], result["triage"]["level"], created_by))
+             _lead(result)["key"], _lead(result)["final"], result["triage"]["level"], created_by,
+             model_version, json.dumps(ai_snapshot) if ai_snapshot else None))
         case_id = cur.lastrowid
         case_ref = f"CX-{1000 + case_id}"
         conn.execute("UPDATE cases SET case_ref = ? WHERE id = ?", (case_ref, case_id))
@@ -91,6 +98,8 @@ def get_case(case_id: int):
     case["image_logits"] = json.loads(row["image_logits"])
     case["answers"] = json.loads(row["answers"])
     case["result"] = json.loads(row["result"])
+    for col in ("ai_snapshot", "review_labels", "ai_at_review"):
+        case[col] = json.loads(row[col]) if row[col] else None
     return case
 
 
@@ -106,8 +115,27 @@ def list_cases(limit=200, owner_id: int | None = None):
     return [dict(r) for r in rows]
 
 
-def update_review(case_id: int, status: str, notes: str, reviewer_id: int | None = None) -> bool:
+def update_review(case_id: int, status: str, notes: str, reviewer_id: int | None = None, reviewer_role=None,
+                  labels: list | None = None, reason: str = "", ai_at_review: dict | None = None) -> bool:
     with _connect() as conn:
-        cur = conn.execute("UPDATE cases SET review_status = ?, clinician_notes = ?, reviewed_by = ?, reviewed_at = ? "
-                           "WHERE id = ?", (status, notes, reviewer_id, datetime.now().isoformat(timespec="seconds"), case_id))
+        cur = conn.execute(
+            """UPDATE cases SET review_status = ?, clinician_notes = ?, reviewed_by = ?, reviewed_at = ?, reviewed_role = ?,
+                                review_labels = ?, review_reason = ?, ai_at_review = ? WHERE id = ?""",
+            (status, notes, reviewer_id, datetime.now().isoformat(timespec="seconds"), reviewer_role,
+             json.dumps(labels) if labels else None, reason or None,
+             json.dumps(ai_at_review) if ai_at_review else None, case_id))
     return cur.rowcount > 0
+
+
+def review_rows() -> list:
+    """Review outcomes for AI monitoring: no patient fields, no images."""
+    with _connect() as conn:
+        rows = conn.execute("""SELECT review_status, review_labels, ai_at_review, reviewed_at, reviewed_role, model_version
+                               FROM cases""").fetchall()
+    out = []
+    for r in rows:
+        d = dict(r)
+        d["review_labels"] = json.loads(d["review_labels"]) if d["review_labels"] else None
+        d["ai_at_review"] = json.loads(d["ai_at_review"]) if d["ai_at_review"] else None
+        out.append(d)
+    return out
