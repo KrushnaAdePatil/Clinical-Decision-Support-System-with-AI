@@ -11,12 +11,12 @@ findings, explain the result, recommend the most useful next question, estimate 
 | Condition | Macro AUROC (95% CI) | Top-1 hit | Top-3 hit |
 |---|---|---|---|
 | Symptoms only | 0.670 (0.662–0.679) | 23.1% | 49.2% |
-| X-ray only | 0.741 (0.731–0.749) | 31.2% | 60.4% |
-| X-ray + shuffled symptoms (control) | 0.700 (0.690–0.708) | 26.4% | 54.6% |
-| **X-ray + symptoms** | **0.779 (0.770–0.787)** | **36.4%** | **65.3%** |
+| X-ray only | 0.757 (0.748–0.765) | 33.8% | 63.3% |
+| X-ray + shuffled symptoms (control) | 0.716 (0.706–0.725) | 29.1% | 56.8% |
+| **X-ray + symptoms** | **0.790 (0.782–0.798)** | **38.2%** | **66.6%** |
 
-Adding symptoms improves macro AUROC by **+0.038 (95% CI +0.032 to +0.044)**. The largest gain is for pneumonia
-(0.672 → 0.786), the finding the X-ray model handles worst. Full tables and charts: [`docs/results.md`](docs/results.md).
+Adding symptoms improves macro AUROC by **+0.033 (95% CI +0.027 to +0.038)**. The largest gain is for pneumonia
+(0.685 → 0.791), one of the findings the X-ray model handles worst. Full tables and charts: [`docs/results.md`](docs/results.md).
 
 ### Normal vs abnormal X-ray (added later; era-matched test set)
 
@@ -109,16 +109,22 @@ docs/                    results, symptom table, figures
 scripts/preprocess_cache.py
 ```
 
-## Experiments that did not make the final model
+## X-ray model experiments
 
 | X-ray model | Validation macro AUROC |
 |---|---|
-| **DenseNet-121, ImageNet start (used)** | **0.745** |
+| DenseNet-121, ImageNet start (main model) | 0.745 |
 | ResNet-18, ImageNet start | 0.728 |
 | DenseNet-121, CheXpert-pretrained (TorchXRayVision) | 0.706 |
 | DenseNet-121, MIMIC-CXR-pretrained (TorchXRayVision) | 0.636 |
-| Average of DenseNet-121 + ResNet-18 | 0.749 (too small a gain to justify two models) |
-| DenseNet-121 at 320×320 instead of 224×224 | 0.748 (+0.002: no meaningful gain for 2× the compute) |
+| DenseNet-121 at 320×320 instead of 224×224 | 0.748 (alone: +0.002 over 224×224) |
+| **Average of DenseNet-121 224×224 + 320×320 (used)** | **0.758** |
+| Average of DenseNet-121 224 + 320 + ResNet-18 | 0.760 (+0.002 more for a third model: not worth it) |
+| Average of all four (adds CheXpert DenseNet) | 0.762 (needs the optional TorchXRayVision package) |
+
+The app averages the 13 disease scores of the two DenseNets (each reads the X-ray at its own training size). Grad-CAM,
+LIME and the normal check use the 224×224 model. On the test set this ensemble raised X-ray only from 0.741 to 0.757 and
+X-ray + symptoms from 0.779 to 0.790, improving all 13 findings; reading an X-ray takes about 20 ms on the GPU and 0.1 s on a CPU.
 
 Chest-X-ray pre-training from other hospitals transferred worse than ImageNet pre-training on this data, consistent
 with published work on cross-dataset generalisation of chest X-ray models.

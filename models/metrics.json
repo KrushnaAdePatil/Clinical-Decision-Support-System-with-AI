@@ -1,5 +1,5 @@
 {
-  "evaluated": "2026-12-17 05:19:12",
+  "evaluated": "2026-12-17 19:16:06",
   "image_model": "densenet121 (ImageNet-pretrained), 13 sigmoid outputs",
   "fusion_model": "linear_fusion",
   "test_images": 4572,
@@ -8,75 +8,75 @@
   "training_missing_rate": 0.15,
   "conditions": {
     "xray_only": {
-      "macro_auroc": 0.7407745225675727,
+      "macro_auroc": 0.7571001680732399,
       "per_class_auroc": {
-        "Atelectasis": 0.6961,
-        "Cardiomegaly": 0.8553,
-        "Consolidation": 0.6963,
-        "Edema": 0.8598,
-        "Effusion": 0.7286,
-        "Emphysema": 0.858,
-        "Fibrosis": 0.7716,
-        "Infiltration": 0.6485,
-        "Mass": 0.7023,
-        "Nodule": 0.6904,
-        "Pleural_Thickening": 0.695,
-        "Pneumonia": 0.6716,
-        "Pneumothorax": 0.7565
+        "Atelectasis": 0.7095,
+        "Cardiomegaly": 0.8639,
+        "Consolidation": 0.7059,
+        "Edema": 0.8685,
+        "Effusion": 0.7365,
+        "Emphysema": 0.8988,
+        "Fibrosis": 0.7993,
+        "Infiltration": 0.6645,
+        "Mass": 0.7195,
+        "Nodule": 0.7,
+        "Pleural_Thickening": 0.7094,
+        "Pneumonia": 0.6848,
+        "Pneumothorax": 0.7817
       },
-      "top1_hit": 0.3121172353455818,
-      "top3_hit": 0.6038932633420823,
+      "top1_hit": 0.3379265091863517,
+      "top3_hit": 0.6329833770778652,
       "macro_auroc_ci95": [
-        0.7305549243447481,
-        0.7493555548328387
+        0.7478208591376504,
+        0.7651679819312993
       ]
     },
     "xray_symptoms": {
-      "macro_auroc": 0.7785688126637408,
+      "macro_auroc": 0.7897068973439022,
       "per_class_auroc": {
-        "Atelectasis": 0.7068,
-        "Cardiomegaly": 0.8669,
-        "Consolidation": 0.746,
-        "Edema": 0.875,
-        "Effusion": 0.753,
-        "Emphysema": 0.8924,
-        "Fibrosis": 0.8149,
-        "Infiltration": 0.6714,
-        "Mass": 0.7569,
-        "Nodule": 0.6955,
-        "Pleural_Thickening": 0.7335,
-        "Pneumonia": 0.7865,
-        "Pneumothorax": 0.8225
+        "Atelectasis": 0.7232,
+        "Cardiomegaly": 0.8776,
+        "Consolidation": 0.7512,
+        "Edema": 0.8809,
+        "Effusion": 0.7591,
+        "Emphysema": 0.9222,
+        "Fibrosis": 0.8295,
+        "Infiltration": 0.6807,
+        "Mass": 0.7666,
+        "Nodule": 0.705,
+        "Pleural_Thickening": 0.7409,
+        "Pneumonia": 0.7906,
+        "Pneumothorax": 0.8387
       },
-      "top1_hit": 0.3641732283464567,
-      "top3_hit": 0.6528871391076115,
+      "top1_hit": 0.38232720909886264,
+      "top3_hit": 0.665573053368329,
       "macro_auroc_ci95": [
-        0.7703742064536763,
-        0.7866004778370321
+        0.7818236195981314,
+        0.7977668041224238
       ]
     },
     "xray_shuffled": {
-      "macro_auroc": 0.7002945314770261,
+      "macro_auroc": 0.7159996986967319,
       "per_class_auroc": {
-        "Atelectasis": 0.6648,
-        "Cardiomegaly": 0.8308,
-        "Consolidation": 0.6387,
-        "Edema": 0.8233,
-        "Effusion": 0.7114,
-        "Emphysema": 0.8388,
-        "Fibrosis": 0.7386,
-        "Infiltration": 0.5963,
-        "Mass": 0.6563,
-        "Nodule": 0.6687,
-        "Pleural_Thickening": 0.6835,
-        "Pneumonia": 0.566,
-        "Pneumothorax": 0.6863
+        "Atelectasis": 0.6812,
+        "Cardiomegaly": 0.8409,
+        "Consolidation": 0.6476,
+        "Edema": 0.835,
+        "Effusion": 0.7197,
+        "Emphysema": 0.8846,
+        "Fibrosis": 0.7583,
+        "Infiltration": 0.6059,
+        "Mass": 0.669,
+        "Nodule": 0.6785,
+        "Pleural_Thickening": 0.6979,
+        "Pneumonia": 0.5784,
+        "Pneumothorax": 0.711
       },
-      "top1_hit": 0.26399825021872264,
-      "top3_hit": 0.5459317585301837,
+      "top1_hit": 0.29068241469816275,
+      "top3_hit": 0.5675853018372703,
       "macro_auroc_ci95": [
-        0.6901940831737551,
-        0.7082654485339859
+        0.7064120724062708,
+        0.7246316638899769
       ]
     },
     "symptoms_only": {
@@ -104,61 +104,61 @@
       ]
     },
     "perturbed_table": {
-      "macro_auroc": 0.7791162175125439,
+      "macro_auroc": 0.7902667017604099,
       "per_class_auroc": {
-        "Atelectasis": 0.7044,
-        "Cardiomegaly": 0.8656,
-        "Consolidation": 0.7565,
-        "Edema": 0.8794,
-        "Effusion": 0.7486,
-        "Emphysema": 0.888,
-        "Fibrosis": 0.8257,
-        "Infiltration": 0.6631,
-        "Mass": 0.7563,
-        "Nodule": 0.6987,
-        "Pleural_Thickening": 0.7206,
-        "Pneumonia": 0.7974,
-        "Pneumothorax": 0.8244
+        "Atelectasis": 0.7204,
+        "Cardiomegaly": 0.8759,
+        "Consolidation": 0.7612,
+        "Edema": 0.8847,
+        "Effusion": 0.755,
+        "Emphysema": 0.9188,
+        "Fibrosis": 0.8388,
+        "Infiltration": 0.673,
+        "Mass": 0.7659,
+        "Nodule": 0.7077,
+        "Pleural_Thickening": 0.7295,
+        "Pneumonia": 0.802,
+        "Pneumothorax": 0.8405
       },
-      "top1_hit": 0.36395450568678916,
-      "top3_hit": 0.6520122484689413,
+      "top1_hit": 0.3829833770778653,
+      "top3_hit": 0.665573053368329,
       "macro_auroc_ci95": [
-        0.771145132902153,
-        0.7867901579775991
+        0.7824419777654601,
+        0.798105801457423
       ]
     }
   },
   "gain_xray_symptoms_minus_xray_only": {
-    "macro_auroc": 0.03779429009616808,
+    "macro_auroc": 0.03260672927066233,
     "ci95": [
-      0.031985262795170465,
-      0.04353145002721601
+      0.027478117638920312,
+      0.03804013293470739
     ]
   },
   "missing_symptom_curve": [
     {
       "missing_rate": 0.0,
-      "macro_auroc": 0.7875483923233084
+      "macro_auroc": 0.7977861582392433
     },
     {
       "missing_rate": 0.15,
-      "macro_auroc": 0.7785688126637408
+      "macro_auroc": 0.7897068973439022
     },
     {
       "missing_rate": 0.3,
-      "macro_auroc": 0.7701470803710487
+      "macro_auroc": 0.781670260834978
     },
     {
       "missing_rate": 0.5,
-      "macro_auroc": 0.7601944343533393
+      "macro_auroc": 0.7723504916202395
     },
     {
       "missing_rate": 0.75,
-      "macro_auroc": 0.7474476105324742
+      "macro_auroc": 0.7609942782760725
     },
     {
       "missing_rate": 1.0,
-      "macro_auroc": 0.7365888109214752
+      "macro_auroc": 0.7516592074338629
     }
   ],
   "bootstrap_resamples": 500

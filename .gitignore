@@ -14,6 +14,7 @@ Dataset/
 models/*.pth
 models/*.pt
 !models/image_model.pth
+!models/image_model_320.pth
 models/image_outputs.npz
 
 # Local case database
@@ -28,3 +29,4 @@ database/*.db-shm
 Thumbs.db
 *.log
 .env
+backups/

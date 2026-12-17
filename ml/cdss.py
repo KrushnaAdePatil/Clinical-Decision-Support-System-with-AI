@@ -18,7 +18,7 @@ from PIL import Image
 
 from explain import lime_image, shap_fusion
 from fusion_runtime import FusionModel, sigmoid
-from image_model import CLASSES, gradcam_layer, load_image_model, pil_to_gray, to_model_input
+from image_model import CLASSES, gradcam_layer, load_extra_models, load_image_model, pil_to_gray, to_model_input
 from next_question import rank_questions
 from normal_runtime import NormalGate
 from symptoms import SYMPTOMS, SYMPTOM_IDS, encode
@@ -60,6 +60,7 @@ class CDSS:
         self.device = torch.device(device or ("cuda" if torch.cuda.is_available() else "cpu"))
         self.image_model = load_image_model(MODELS / "image_model.pth", self.device)
         self.image_size = self.image_model.image_size
+        self.extra_models = load_extra_models(MODELS, self.device)  # ensemble members for the disease scores
         self.fusion = FusionModel()
         self.gradcam = GradCAM(self.image_model, gradcam_layer(self.image_model))
         # Optional normal-vs-abnormal layer (ml/train_normal.py). Without it the app works as before.
@@ -74,6 +75,12 @@ class CDSS:
         x = to_model_input(torch.from_numpy(gray).unsqueeze(0)).to(self.device)
         with torch.no_grad():
             logits, features = self.image_model.forward_with_features(x)
+            if self.extra_models:  # ensemble: average the disease logits, each model at its own input size
+                members = [logits]
+                for m in self.extra_models:
+                    g = gray if m.image_size == self.image_size else pil_to_gray(pil, m.image_size)
+                    members.append(m(to_model_input(torch.from_numpy(g).unsqueeze(0)).to(self.device)))
+                logits = torch.stack([t.float() for t in members]).mean(0)
         logits = logits[0].float().cpu().numpy()
         if self.normal is not None:
             logits = np.append(logits, self.normal.gate_logit(features[0].float().cpu().numpy()))

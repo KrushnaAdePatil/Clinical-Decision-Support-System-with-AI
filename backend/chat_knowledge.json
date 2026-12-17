@@ -205,7 +205,7 @@
    "what ai model",
    "deep learning model"
   ],
-  "a": "The X-ray model is <b>DenseNet-121</b>, a convolutional neural network, pretrained on ImageNet and fine-tuned on 224×224 chest X-rays with 13 independent outputs (multi-label: one patient can have several findings). It trained on an NVIDIA RTX 2050 GPU with mixed precision. Its best validation macro AUROC was {val_auroc}.",
+  "a": "The X-ray model is <b>DenseNet-121</b>, a convolutional neural network, pretrained on ImageNet and fine-tuned on chest X-rays with 13 independent outputs (multi-label: one patient can have several findings). Two copies were trained, one at 224×224 and one at 320×320, and the app averages their 13 scores (an <b>ensemble</b>). Training used AdamW, binary cross-entropy and a one-cycle learning-rate schedule on an NVIDIA RTX 2050 GPU. Validation macro AUROC: {val_auroc} for the 224×224 model alone, 0.758 for the ensemble.",
   "related": [
    "why_imagenet",
    "experiments",
@@ -240,7 +240,7 @@
    "320",
    "why not higher resolution"
   ],
-  "a": "Tried and compared on validation data: ResNet-18 (0.728), DenseNet-121 from ImageNet (<b>0.745, used</b>), CheXpert-pretrained (0.706), MIMIC-pretrained (0.636), an ensemble of DenseNet + ResNet (0.749, too small a gain for two models) and DenseNet at 320×320 instead of 224×224 (0.748, no meaningful gain for twice the compute). For fusion, a small neural network did no better than logistic regression (0.775 vs 0.775 in cross-validation), so the simpler, exactly explainable one was kept.",
+  "a": "Tried and compared on validation data: ResNet-18 (0.728), DenseNet-121 from ImageNet (0.745), CheXpert-pretrained (0.706), MIMIC-pretrained (0.636), DenseNet at 320×320 (0.748) and the <b>average of the 224×224 and 320×320 DenseNets (0.758, used)</b>. Adding ResNet-18 as a third model gave only 0.760. For fusion, a small neural network did no better than logistic regression (0.783 vs 0.783 in cross-validation), so the simpler, exactly explainable one was kept.",
   "related": [
    "model",
    "fusion"
