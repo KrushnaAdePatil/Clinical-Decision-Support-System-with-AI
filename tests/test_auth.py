@@ -221,8 +221,8 @@ def run():
     assert home(rad, f"/index.html?case={ida}&step=4").status_code == 200  # opening a case to review it
     assert home(doc_a, "/admin.html").headers["location"] == "/index.html"
     assert home(doc_a, "/").status_code == 200
-    for c in (admin, rad, doc_a):
-        assert home(c, "/evaluation.html").status_code == 200
+    for c, page in ((admin, "/admin.html"), (rad, "/worklist.html"), (doc_a, "/index.html")):
+        assert home(c, "/evaluation.html").headers["location"] == page  # the evaluation page is not offered to any role
     who = {u["username"]: u for u in (ok(c.get("/api/auth/me"))["user"] for c in (admin, rad, doc_a))}
     assert who["admin"]["home"] == "admin.html" and who["rad"]["home"] == "worklist.html" and who["dr.a"]["home"] == "index.html"
     assert who["rad"]["permissions"] == ["ai.monitor", "case.read_all", "case.review"]

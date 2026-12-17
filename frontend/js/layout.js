@@ -11,7 +11,6 @@ const PAGES = [
   ["index.html", "New case", "case.create", "Clinical"],
   ["worklist.html", "Worklist", "cases", "Clinical"],
   ["monitoring.html", "AI monitoring", "ai.monitor", "Quality"],
-  ["evaluation.html", "Evaluation", null, "Quality"],
   ["admin.html", "Accounts", "users.manage", "System"],
   ["method.html", "How it works", null, "System"],
 ];
@@ -20,7 +19,6 @@ const ICONS = {
   "index.html": '<path d="M12 5v14M5 12h14"/><rect x="3" y="3" width="18" height="18" rx="3"/>',
   "worklist.html": '<path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6h.01M4 12h.01M4 18h.01" stroke-width="2.4"/>',
   "monitoring.html": '<path d="M3 12h4l2.5-6 5 12L17 12h4"/>',
-  "evaluation.html": '<path d="M4 20V11M10 20V5M16 20v-6M21 20H3"/>',
   "admin.html": '<circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.6-3 2.8-4.6 5.5-4.6s4.9 1.6 5.5 4.6"/><path d="M16 5.5a3 3 0 0 1 0 5.6M18 14.6c1.4.6 2.3 2 2.6 4.4"/>',
   "method.html": '<path d="M5 4h10a4 4 0 0 1 4 4v12H9a4 4 0 0 1-4-4z"/><path d="M5 16a4 4 0 0 1 4-4h10"/>',
 };

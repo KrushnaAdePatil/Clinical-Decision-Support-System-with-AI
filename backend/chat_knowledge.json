@@ -98,7 +98,7 @@
    "metrics page",
    "what does evaluation show"
   ],
-  "a": "The <b>Evaluation</b> page proves the system works, on {test_images} test X-rays from {test_patients} patients that were never used for training: macro AUROC with 95% confidence intervals for X-ray only vs X-ray + symptoms, two control experiments (shuffled symptoms, symptoms only), the gain for each disease, what happens when answers are missing, and the normal-vs-abnormal results.",
+  "a": "The <b>evaluation</b> proves the system works, on {test_images} test X-rays from {test_patients} patients that were never used for training: macro AUROC with 95% confidence intervals for X-ray only vs X-ray + symptoms, two control experiments (shuffled symptoms, symptoms only), the gain for each disease, what happens when answers are missing, and the normal-vs-abnormal results.",
   "related": [
    "results",
    "controls",

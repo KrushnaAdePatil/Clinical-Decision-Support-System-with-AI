@@ -92,11 +92,11 @@ function showChange(forced, user) {
 // we re-download every file into the browser cache once (cache: "reload") and reload: no hard refresh needed.
 const ASSETS_VERSION = "2026-12-18-auth";
 const ASSETS = ["css/style.css", "js/api.js", "js/config.js", "js/layout.js", "js/util.js",
-  ...["admin", "evaluation", "login", "monitoring", "workflow", "worklist"].map((n) => `js/pages/${n}.js`),
+  ...["admin", "login", "monitoring", "workflow", "worklist"].map((n) => `js/pages/${n}.js`),
   ...["first-read", "intake", "questions", "report"].map((n) => `js/screens/${n}.js`),
   ...["answer-effects", "chat-widget", "explain-panel", "ranking", "review", "shap", "stepper", "symptom-form", "tests",
     "xray-input"].map((n) => `js/components/${n}.js`),
-  "index.html", "worklist.html", "evaluation.html", "method.html", "admin.html", "monitoring.html", "login.html"];
+  "index.html", "worklist.html", "method.html", "admin.html", "monitoring.html", "login.html"];
 
 async function refreshOldFiles() {
   const stale = typeof api.authStatus !== "function"; // this page loaded an old api.js

@@ -26,9 +26,9 @@ ROLES = ("doctor", "radiologist", "admin")
 # Where each role lands after login, and the pages it may open (evaluation and method pages hold no patient data).
 HOME_PAGE = {"doctor": "index.html", "radiologist": "worklist.html", "admin": "admin.html"}
 PAGES = {
-    "doctor": {"index.html", "worklist.html", "evaluation.html", "method.html"},
-    "radiologist": {"index.html", "worklist.html", "monitoring.html", "evaluation.html", "method.html"},  # index: open a case
-    "admin": {"admin.html", "monitoring.html", "evaluation.html", "method.html"},
+    "doctor": {"index.html", "worklist.html", "method.html"},
+    "radiologist": {"index.html", "worklist.html", "monitoring.html", "method.html"},  # index: open a case
+    "admin": {"admin.html", "monitoring.html", "method.html"},
 }
 PERMISSIONS = {
     "doctor": {"case.create", "case.answer", "case.review", "case.read_own"},
