@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>New case · Chest X-ray + Symptom Decision Support</title>
   <link rel="stylesheet" href="css/style.css">
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🫁</text></svg>">
+  <link rel="icon" href="img/mark.svg" type="image/svg+xml">
   <script type="module" src="js/layout.js"></script>
 </head>
 <body>
@@ -13,9 +13,9 @@
   <main class="main">
     <section class="intro-banner no-print" aria-label="About this assessment">
       <div class="intro-main">
-        <div class="eyebrow">Clinical decision support · frontal chest X-ray + symptoms</div>
-        <h1>Chest X-ray &amp; Symptom Case Assessment</h1>
-        <p class="page-sub">Combines a chest X-ray AI model (13 thoracic findings) with targeted patient symptom questions to rank suspects, display visual explanations (Grad-CAM, LIME, SHAP), estimate urgency, and suggest next tests.</p>
+        <span class="eyebrow">Case assessment · 13 thoracic findings</span>
+        <h1>Chest X-ray &amp; symptom assessment</h1>
+        <p class="page-sub">The X-ray model reads the image first. A few targeted symptom questions then refine the ranking, with Grad-CAM, LIME and SHAP explanations, an urgency level and suggested next tests.</p>
       </div>
     </section>
     <!-- Case workflow: js/pages/workflow.js. Screens: js/screens/*.js -->

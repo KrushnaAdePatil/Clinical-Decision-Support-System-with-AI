@@ -14,7 +14,7 @@ export function render(current, reachable) {
     // ✓ for steps before the current one; later steps stay numbered but can be clicked once reachable.
     const cls = n === current ? "current" : n < current ? "done" : n <= reachable ? "open" : "";
     return `<button class="step ${cls}" data-step="${n}" ${n <= reachable && n !== current ? "" : "disabled"}>
-      <span class="num">${n < current ? "✓" : `0${n}`}</span>
+      <span class="num">${n < current ? "✓" : n}</span>
       <span><span class="name">${name}</span><span class="sub">${sub}</span></span></button>`;
   }).join("")}</div>`;
 }

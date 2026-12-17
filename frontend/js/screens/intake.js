@@ -6,17 +6,26 @@ import { mountXrayInput } from "../components/xray-input.js";
 export function mount(el, ctx) {
   el.innerHTML = `
     <div class="intake">
-      <div class="card"><h2>Chest X-ray</h2><div data-role="xray"></div></div>
+      <div class="viewer">
+        <div class="viewer-bar"><span><b>Chest X-ray</b> · adult, frontal (PA or AP)</span></div>
+        <div data-role="xray"></div>
+      </div>
       <div class="card">
-        <h2>Patient</h2>
-        <label>Name or ID (optional) <input data-role="name" type="text" maxlength="120"></label>
-        <div class="row">
-          <label>Age <input data-role="age" type="number" min="1" max="119"></label>
-          <label>Sex <select data-role="sex"><option value="">Not given</option><option value="F">Female</option><option value="M">Male</option></select></label>
+        <div class="form-section">
+          <h2>Patient</h2>
+          <p class="hint">Optional. Stored with the case for the worklist; the models do not use it.</p>
+          <label>Name or ID <input data-role="name" type="text" maxlength="120" placeholder="e.g. MRN or initials"></label>
+          <div class="row">
+            <label>Age <input data-role="age" type="number" min="1" max="119"></label>
+            <label>Sex <select data-role="sex"><option value="">Not given</option><option value="F">Female</option><option value="M">Male</option></select></label>
+          </div>
         </div>
-        <label>Notes (stored with the case, not used by the model) <textarea data-role="history" maxlength="2000"></textarea></label>
+        <div class="form-section">
+          <h2>Clinical notes</h2>
+          <label style="margin-top:.4rem">Presenting complaint, history <textarea data-role="history" maxlength="2000" rows="4"></textarea></label>
+        </div>
         <div class="callout" data-role="newcase" hidden>Reading an X-ray starts a <b>new case</b>. The current case stays saved in the Worklist.</div>
-        <div class="actions"><span class="hint" style="margin:0">Next: the X-ray model reads the image on its own.</span>
+        <div class="actions"><span class="hint" style="margin:0">Next, the X-ray model reads the image on its own.</span>
           <button class="btn btn-primary btn-lg" data-role="go">Read X-ray →</button></div>
         <div data-role="error"></div>
       </div>

@@ -84,6 +84,8 @@ function show(step, { push }) {
     : stepper.render(step, state.result ? 4 : 1);
   if (!ctx.readOnly) stepper.wire($("stepper"), go);
   $("screen-1").hidden = step !== 1;
+  const intro = document.querySelector(".intro-banner");
+  if (intro) intro.hidden = step !== 1; // the page introduction only on the first screen
   $("screen-n").hidden = step === 1;
   keyHandler = null;
   if (step === 1) intakeScreen.onShow();

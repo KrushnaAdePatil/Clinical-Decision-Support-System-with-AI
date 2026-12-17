@@ -107,7 +107,7 @@ export const getMonitoring = (reviewers = "radiologist") => request(`/api/ai/mon
 export const getMetrics = () => (MOCK ? mock("metrics") : request("/api/metrics"));
 
 /** URL of an evaluation chart, e.g. figureUrl("auroc_by_condition.png"). */
-export const figureUrl = (name) => (MOCK ? new URL(`../mock/figures/${name}`, import.meta.url).href : `${API_BASE}/figures/${name}`);
+export const figureUrl = (name) => (MOCK ? new URL(`../mock/figures/${name}`, import.meta.url).href : new URL(`../img/figures/${name}`, import.meta.url).href);
 
 /** Project chatbot. caseId (optional) lets it explain that case. Returns {answer (HTML), related: [{id, question}], source}. */
 export const chat = (message, caseId) =>

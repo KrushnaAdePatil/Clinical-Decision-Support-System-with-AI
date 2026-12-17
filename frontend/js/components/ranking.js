@@ -22,7 +22,7 @@ export function render(r, { mode = "both", limit = 7 } = {}) {
   const rows = mode === "xray"
     ? [...r.diseases].sort((a, b) => b.xray - a.xray).map((d) => row(d, mode))
     : r.display_rows.map((x) => x.group
-      ? `<div class="group"><div class="group-title">${esc(x.group).toUpperCase()} · LOOK ALIKE ON X-RAY</div>${x.members.map((d) => row(d, mode)).join("")}</div>`
+      ? `<div class="group"><div class="group-title">${esc(x.group)} · these look alike on an X-ray</div>${x.members.map((d) => row(d, mode)).join("")}</div>`
       : row(x, mode));
   const shown = rows.slice(0, limit).join("");
   const hidden = rows.slice(limit).join("");
