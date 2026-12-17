@@ -1,417 +1,267 @@
-"""
-AI-Powered Clinical Decision Support System for Chest Disease Assessment
-FastAPI Backend: Serves the clinical web interface, REST APIs, PyTorch inference,
-authentic Explainable AI (Grad-CAM, LIME, SHAP), and SQLite case records.
+"""FastAPI web app for the chest X-ray + symptom decision-support system.
+
+Pages:  the static frontend in frontend/ (index.html, cases.html, evaluation.html, method.html)
+        is served at /. It talks to the API below only; see docs/API.md.
+API:    POST /api/assess                 X-ray + patient + answers -> full assessment (saved as a case)
+        POST /api/cases/{id}/answers     change answers -> instant re-assessment (no X-ray re-run)
+        GET  /api/cases/{id}/heatmap     Grad-CAM for any disease
+        GET  /api/cases/{id}/lime        LIME region map for any disease (on demand, ~1-3 s)
+        GET  /api/cases/{id}/shap        exact SHAP values of the fusion model for any disease
+        GET  /api/cases, /api/cases/{id}, POST /api/cases/{id}/review
+        GET  /api/symptoms, /api/samples, /api/metrics, /api/health
 """
 
+import csv
 import json
-import base64
 import sys
 from io import BytesIO
 from pathlib import Path
-from typing import Optional
 
-import torch
-import torch.nn.functional as F
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
-from fastapi.templating import Jinja2Templates
 from PIL import Image, UnidentifiedImageError
-from torchvision import transforms
 
-# Ensure path includes root, ml, and backend folders
-ROOT_DIR = Path(__file__).resolve().parent.parent
-DATASET_DIR = (ROOT_DIR / "Dataset").resolve()
-sys.path.insert(0, str(ROOT_DIR))
-sys.path.insert(0, str(ROOT_DIR / "ml"))
-sys.path.insert(0, str(ROOT_DIR / "backend"))
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "ml"))
+sys.path.insert(0, str(ROOT / "backend"))
 
-from ml.model import ChestResNet, THORACIC_CLASSES
-from ml.xai import GradCAM, LIMEExplainer, compute_multimodal_shap, generate_gradcam_overlay
-from ml.fusion import fuse_multimodal_predictions, get_recommendations
-from backend.database import get_all_cases, get_case_by_id, init_db, save_case, update_review
+import database as db  # noqa: E402
+from chatbot import ProjectGuide  # noqa: E402
+from cdss import CDSS, DISPLAY  # noqa: E402
+from image_model import CLASSES  # noqa: E402
+from symptoms import SYMPTOMS  # noqa: E402
 
-# Initialize Database
-init_db()
+MAX_UPLOAD_BYTES = 15 * 1024 * 1024
 
-# Initialize FastAPI
-app = FastAPI(
-    title="AI-Powered Clinical Decision Support System for Chest Disease Assessment",
-    description="Using Chest X-Ray, Symptom Correlation, and Evidence-Based Test Recommendation",
-    version="3.0.0",
-)
-
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
-
-# Static and Template mounts
-static_dir = ROOT_DIR / "frontend" / "static"
-templates_dir = ROOT_DIR / "frontend" / "templates"
-static_dir.mkdir(parents=True, exist_ok=True)
-templates_dir.mkdir(parents=True, exist_ok=True)
-
-app.mount("/static", StaticFiles(directory=str(static_dir)), name="static")
-templates = Jinja2Templates(directory=str(templates_dir))
-
-# Load PyTorch Model & XAI Tools
-device = torch.device("cpu")
-model_path = ROOT_DIR / "models" / "chest_xray_model.pth"
-
-print(f"Loading trained model from {model_path}...")
-model = ChestResNet(num_classes=len(THORACIC_CLASSES), pretrained=False)
-if model_path.exists():
-    model.load_state_dict(torch.load(str(model_path), map_location=device, weights_only=True))
-    print("✓ ResNet-18 weights loaded successfully!")
-else:
-    print("! Warning: Model weights not found. Using initialized backbone.")
-
-model = model.to(device)
-model.eval()
-
-# Preprocessing transform
-img_transform = transforms.Compose([
-    transforms.Resize((224, 224)),
-    transforms.ToTensor(),
-    transforms.Normalize(mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225]),
-])
-
-# Initialize XAI modules
-gradcam_engine = GradCAM(model, model.get_target_layer())
-lime_engine = LIMEExplainer(model, num_perturbations=60, grid_size=(4, 4))
+db.init_db()
+engine = CDSS()
+guide = ProjectGuide(engine, db.get_case)  # offline project chatbot (backend/chatbot.py)
+# Test-set examples at the model's input size. A fresh clone has no Dataset/ folder, so it falls back to
+# the small samples/ folder in the repository (one example per disease plus one normal; scripts/export_samples.py).
+CACHE = ROOT / "Dataset" / f"cache{engine.image_size}"
+if not (CACHE / "manifest.csv").exists():
+    CACHE = ROOT / "samples"
+app = FastAPI(title="Chest X-ray + Symptom Clinical Decision Support")
+# Lets the frontend run on a separate local dev server (e.g. port 5500) against this API.
+app.add_middleware(CORSMiddleware, allow_origin_regex=r"https?://(localhost|127\.0\.0\.1)(:\d+)?",
+                   allow_methods=["*"], allow_headers=["*"])
+(ROOT / "docs" / "figures").mkdir(parents=True, exist_ok=True)
+app.mount("/figures", StaticFiles(directory=ROOT / "docs" / "figures"), name="figures")
 
 
-def _resolve_dataset_image(raw_path: str) -> Optional[Path]:
-    """Safely resolves a path inside Dataset/ to prevent path traversal."""
-    if not raw_path:
-        return None
-    candidate = Path(raw_path).resolve()
-    try:
-        candidate.relative_to(DATASET_DIR)
-    except ValueError:
-        return None
-    if candidate.exists() and candidate.is_file():
-        return candidate
-    return None
+def _load_samples():
+    """One clear test-set example per disease (an image with only that label)."""
+    manifest = CACHE / "manifest.csv"
+    if not manifest.exists():
+        return []
+    picked = {}
+    with open(manifest, newline="") as f:
+        for r in csv.DictReader(f):
+            if r["split"] != "test":
+                continue
+            labels = [c for c in CLASSES if r[c] == "1"]
+            if len(labels) == 1 and labels[0] not in picked:
+                picked[labels[0]] = r["file"]
+    out = [{"disease": c, "label": DISPLAY[c], "file": picked[c]} for c in CLASSES if c in picked]
+    normals = CACHE / "normals.csv"
+    if normals.exists():  # one normal ("No Finding") test X-ray from the same era as the test set
+        test_ids = [int(Path(f).name.split("_")[0]) for f in picked.values()]
+        with open(normals, newline="") as f:
+            rows = [r for r in csv.DictReader(f) if r["split"] == "test" and test_ids
+                    and min(test_ids) - 2000 <= int(r["patient"]) <= max(test_ids) + 2000]
+        if rows:
+            out.insert(0, {"disease": "No_Finding", "label": "Normal (no finding)", "file": rows[0]["file"]})
+    return out
 
 
-# ------------------------------------------------------------------
-# Frontend HTML Routes
-# ------------------------------------------------------------------
-
-@app.get("/", response_class=HTMLResponse)
-async def index_page(request: Request):
-    return templates.TemplateResponse(request, "index.html", {"page": "assessment"})
+SAMPLES = _load_samples()
+SAMPLE_FILES = {s["file"] for s in SAMPLES}
 
 
-@app.get("/xai", response_class=HTMLResponse)
-async def xai_page(request: Request):
-    return templates.TemplateResponse(request, "xai.html", {"page": "xai"})
-
-
-@app.get("/cases", response_class=HTMLResponse)
-async def cases_page(request: Request):
-    return templates.TemplateResponse(request, "cases.html", {"page": "cases"})
-
-
-@app.get("/metrics", response_class=HTMLResponse)
-async def metrics_page(request: Request):
-    return templates.TemplateResponse(request, "metrics.html", {"page": "metrics"})
-
-
-# ------------------------------------------------------------------
-# Core Clinical Decision Support (CDSS) APIs
-# ------------------------------------------------------------------
-
+# ------------------------------------------------------------------ API
 @app.get("/api/health")
-async def health_check():
-    return JSONResponse({
-        "ok": True,
-        "model_loaded": model_path.exists(),
-        "classes": len(THORACIC_CLASSES),
-        "storage": "sqlite",
-    })
+def health():
+    return {"ok": True, "device": str(engine.device), "classes": len(CLASSES)}
 
 
-@app.post("/api/predict")
-async def predict_assessment(
-    image: Optional[UploadFile] = File(None),
-    sample_key: Optional[str] = Form(None),
-    patient_name: str = Form("Anonymous Patient"),
-    patient_age: str = Form("55"),
-    patient_sex: str = Form("M"),
-    symptoms: str = Form(""),
-    clinical_history: str = Form(""),
-):
-    # Parse and sanitize inputs
+@app.get("/api/symptoms")
+def symptoms():
+    return {"symptoms": [{"id": k, "label": v[0], "detail": v[1]} for k, v in SYMPTOMS.items()]}
+
+
+@app.get("/api/samples")
+def samples():
+    return {"samples": SAMPLES}
+
+
+@app.get("/api/samples/{split}/{name}")
+def sample_image(split: str, name: str):
+    rel = f"{split}/{name}"
+    if rel not in SAMPLE_FILES:
+        raise HTTPException(404, "Unknown sample")
+    return FileResponse(CACHE / rel)
+
+
+def _parse_answers(raw: str) -> dict:
     try:
-        age_val = max(1, min(120, int(float(patient_age)))) if str(patient_age).strip() else 55
-    except ValueError:
-        age_val = 55
-    sex_val = "F" if str(patient_sex).strip().upper() == "F" else "M"
-    clean_name = (patient_name or "Anonymous Patient").strip()[:120] or "Anonymous Patient"
-    clean_history = (clinical_history or "").strip()[:2000]
+        data = json.loads(raw or "{}")
+    except json.JSONDecodeError:
+        raise HTTPException(400, "answers must be JSON")
+    if not isinstance(data, dict):
+        raise HTTPException(400, "answers must be an object")
+    return {k: v for k, v in data.items() if k in SYMPTOMS and v in (True, False, None)}
 
-    # 1. Resolve Input Image
-    pil_img = None
-    img_filename = "upload.png"
 
-    if image and image.filename:
+@app.post("/api/assess")
+async def assess(
+    image: UploadFile | None = File(None),
+    sample: str = Form(""),
+    answers: str = Form("{}"),
+    patient_name: str = Form(""),
+    patient_age: str = Form(""),
+    patient_sex: str = Form(""),
+    history: str = Form(""),
+):
+    if image is not None and image.filename:
         content = await image.read()
         if not content:
-            raise HTTPException(status_code=400, detail="Uploaded image file is empty.")
+            raise HTTPException(400, "The uploaded file is empty.")
+        if len(content) > MAX_UPLOAD_BYTES:
+            raise HTTPException(413, "Image is larger than 15 MB.")
         try:
-            pil_img = Image.open(BytesIO(content)).convert("RGB")
+            pil = Image.open(BytesIO(content))
+            pil.load()
         except (UnidentifiedImageError, OSError):
-            raise HTTPException(status_code=400, detail="Uploaded file is not a valid image (PNG/JPG required).")
-        img_filename = Path(image.filename).name
-    elif sample_key:
-        sample_path = _resolve_dataset_image(sample_key)
-        if sample_path is None:
-            raise HTTPException(status_code=400, detail="Invalid or missing dataset sample study.")
-        pil_img = Image.open(sample_path).convert("RGB")
-        img_filename = sample_path.name
-
-    if pil_img is None:
-        test_dir = DATASET_DIR / "XRays" / "test" / "Pneumonia"
-        fallback_files = list(test_dir.glob("*.png")) + list(test_dir.glob("*.jpg"))
-        if not fallback_files:
-            raise HTTPException(status_code=404, detail="No chest X-ray image supplied and no fallback sample found.")
-        pil_img = Image.open(fallback_files[0]).convert("RGB")
-        img_filename = fallback_files[0].name
+            raise HTTPException(400, "That file is not an image the server can read (use PNG or JPEG).")
+        image_name = Path(image.filename).name[:200]
+    elif sample in SAMPLE_FILES:
+        pil = Image.open(CACHE / sample)
+        image_name = f"sample:{sample}"
+    else:
+        raise HTTPException(400, "Upload a chest X-ray or choose a sample.")
 
     try:
-        symptom_list = list(dict.fromkeys(s.strip() for s in symptoms.split(",") if s.strip())) if symptoms else []
+        age = int(float(patient_age)) if patient_age.strip() else None
+        age = age if age is None or 0 < age < 120 else None
+    except ValueError:
+        age = None
+    patient = {"name": patient_name.strip()[:120] or None, "age": age,
+               "sex": patient_sex if patient_sex in ("M", "F") else None, "history": history.strip()[:2000] or None}
+    parsed = _parse_answers(answers)
 
-        # 2. PyTorch Forward Inference
-        input_tensor = img_transform(pil_img).unsqueeze(0).to(device)
-        with torch.no_grad():
-            logits = model(input_tensor)
-            raw_probs = F.softmax(logits, dim=1)[0].cpu().numpy()
+    result, gray, logits = engine.full_assessment(pil, parsed, age)
+    stored = {k: v for k, v in result.items() if k not in ("image", "heatmap")}
+    case_id, case_ref = db.save_case(patient, image_name, gray, logits, result["answers"], stored)
+    return {"case_id": case_id, "case_ref": case_ref, "patient": patient, **result}
 
-        vision_probs = {cls_name: round(float(raw_probs[i]), 4) for i, cls_name in enumerate(THORACIC_CLASSES)}
 
-        # 3. Multimodal LeMoF Fusion (Image + Symptoms)
-        fused_probs, alignment_score, attention_factors, counterfactuals = fuse_multimodal_predictions(
-            vision_probs, symptom_list, age_val, sex_val
-        )
+@app.post("/api/cases/{case_id}/answers")
+async def change_answers(case_id: int, request: Request):
+    case = db.get_case(case_id)
+    if case is None:
+        raise HTTPException(404, "Case not found")
+    body = await request.json()
+    answers = {**case["answers"], **_parse_answers(json.dumps(body.get("answers", {})))}
+    result = engine.assess(case["image_logits"], answers)
+    db.update_assessment(case_id, result["answers"], result)
+    return {"case_id": case_id, **result}
 
-        sorted_fused = sorted(fused_probs.items(), key=lambda x: x[1], reverse=True)
-        top_diagnosis = sorted_fused[0][0]
-        confidence = sorted_fused[0][1]
-        secondary_diagnosis = sorted_fused[1][0] if len(sorted_fused) > 1 else None
-        target_class_idx = THORACIC_CLASSES.index(top_diagnosis)
 
-        # 4. Real Grad-CAM Generation aligned to the lead diagnosis
-        cam_map, _ = gradcam_engine.generate(input_tensor, target_class=target_class_idx)
-        gradcam_b64 = generate_gradcam_overlay(pil_img, cam_map)
+@app.get("/api/cases/{case_id}/heatmap")
+def heatmap(case_id: int, disease: str):
+    if disease not in CLASSES:
+        raise HTTPException(400, "Unknown disease")
+    case = db.get_case(case_id)
+    if case is None:
+        raise HTTPException(404, "Case not found")
+    return engine.heatmap(case["gray"], disease)
 
-        # 5. Real LIME Generation aligned to the lead diagnosis
-        lime_b64, lime_regions = lime_engine.explain(input_tensor, target_class_idx, pil_img)
 
-        # 6. Real Multimodal SHAP Values
-        shap_features = compute_multimodal_shap(
-            vision_probs[top_diagnosis], symptom_list, age_val, sex_val, top_diagnosis
-        )
+@app.get("/api/cases/{case_id}/lime")
+def lime(case_id: int, disease: str):
+    if disease not in CLASSES:
+        raise HTTPException(400, "Unknown disease")
+    case = db.get_case(case_id)
+    if case is None:
+        raise HTTPException(404, "Case not found")
+    return engine.lime(case["gray"], disease)
 
-        # 7. Evidence-Based Clinical Recommendations
-        recommendations = get_recommendations(top_diagnosis, secondary_diagnosis)
 
-        # 8. Save Case to SQLite with collision-free case_ref
-        case_payload = {
-            "patient_name": clean_name,
-            "patient_age": age_val,
-            "patient_sex": sex_val,
-            "clinical_history": clean_history,
-            "symptoms": symptom_list,
-            "image_filename": img_filename,
-            "top_diagnosis": top_diagnosis,
-            "confidence": confidence,
-            "vision_confidence": vision_probs[top_diagnosis],
-            "alignment_score": alignment_score,
-            "predictions": fused_probs,
-            "gradcam_b64": gradcam_b64,
-            "lime_b64": lime_b64,
-            "shap_features": shap_features,
-            "recommendations": recommendations,
-            "counterfactuals": counterfactuals,
-            "review_status": "pending",
-            "clinician_notes": "",
-        }
-
-        case_id, case_ref = save_case(case_payload)
-
-        # Convert original image to thumbnail base64
-        thumb_buffer = BytesIO()
-        pil_img.resize((360, 360)).save(thumb_buffer, format="PNG")
-        thumb_b64 = f"data:image/png;base64,{base64.b64encode(thumb_buffer.getvalue()).decode('utf-8')}"
-
-        return JSONResponse({
-            "ok": True,
-            "case_id": case_id,
-            "case_ref": case_ref,
-            "top_diagnosis": top_diagnosis,
-            "confidence": round(confidence * 100, 1),
-            "vision_confidence": round(vision_probs[top_diagnosis] * 100, 1),
-            "alignment_score": alignment_score,
-            "predictions": fused_probs,
-            "vision_predictions": vision_probs,
-            "image_b64": thumb_b64,
-            "gradcam_b64": gradcam_b64,
-            "lime_b64": lime_b64,
-            "lime_regions": lime_regions,
-            "shap_features": shap_features,
-            "recommendations": recommendations,
-            "counterfactuals": counterfactuals,
-            "attention_factors": attention_factors,
-        })
-
-    except HTTPException:
-        raise
-    except Exception as e:
-        import traceback
-        traceback.print_exc()
-        raise HTTPException(status_code=500, detail=f"Inference pipeline error: {str(e)}")
+@app.get("/api/cases/{case_id}/shap")
+def shap(case_id: int, disease: str):
+    if disease not in CLASSES:
+        raise HTTPException(400, "Unknown disease")
+    case = db.get_case(case_id)
+    if case is None:
+        raise HTTPException(404, "Case not found")
+    return engine.shap(case["image_logits"], case["answers"], disease)
 
 
 @app.get("/api/cases")
-async def list_cases():
-    cases = get_all_cases()
-    return JSONResponse({"ok": True, "cases": cases})
+def cases():
+    return {"cases": db.list_cases()}
 
 
 @app.get("/api/cases/{case_id}")
-async def get_case_detail(case_id: int):
-    case = get_case_by_id(case_id)
-    if not case:
-        raise HTTPException(status_code=404, detail="Case not found")
-    return JSONResponse({"ok": True, "case": case})
+def case_detail(case_id: int):
+    from xai import gray_png_b64
+    case = db.get_case(case_id)
+    if case is None:
+        raise HTTPException(404, "Case not found")
+    # Recompute from the stored X-ray outputs and answers, so older cases also get
+    # every current explanation (SHAP etc.). Fast: the X-ray model is not re-run.
+    result = engine.assess(case["image_logits"], case["answers"])
+    return {
+        "case_id": case["id"], "case_ref": case["case_ref"], "created_at": case["created_at"],
+        "patient": {"name": case["patient_name"], "age": case["patient_age"], "sex": case["patient_sex"],
+                    "history": case["history"]},
+        "image_name": case["image_name"], "review_status": case["review_status"],
+        "clinician_notes": case["clinician_notes"], "image": gray_png_b64(case["gray"]),
+        "heatmap": engine.heatmap(case["gray"], result["lead"]["disease"]),
+        "warnings": [], **result,
+    }
 
 
 @app.post("/api/cases/{case_id}/review")
-async def submit_case_review(case_id: int, request: Request):
-    try:
-        body = await request.json()
-    except Exception:
-        raise HTTPException(status_code=400, detail="Invalid JSON request body.")
-
-    status = str(body.get("status", "confirmed")).lower().strip()
-    if status not in {"pending", "confirmed", "adjusted", "escalated"}:
-        raise HTTPException(status_code=400, detail="Invalid review status.")
-
-    notes = str(body.get("notes", "")).strip()[:2000]
-    ok = update_review(case_id, status, notes)
-    if not ok:
-        raise HTTPException(status_code=404, detail="Case not found.")
-    return JSONResponse({"ok": True, "status": status})
+async def review(case_id: int, request: Request):
+    body = await request.json()
+    status = str(body.get("status", "")).lower()
+    if status not in db.REVIEW_STATUSES:
+        raise HTTPException(400, f"status must be one of {sorted(db.REVIEW_STATUSES)}")
+    if not db.update_review(case_id, status, str(body.get("notes", ""))[:2000]):
+        raise HTTPException(404, "Case not found")
+    return {"ok": True, "status": status}
 
 
 @app.get("/api/metrics")
-async def get_model_metrics():
-    metrics_file = ROOT_DIR / "models" / "metrics.json"
-    if metrics_file.exists():
-        with open(metrics_file, "r", encoding="utf-8") as f:
-            data = json.load(f)
-        return JSONResponse({"ok": True, "metrics": data})
-    return JSONResponse({"ok": False, "error": "Metrics not found"}, status_code=404)
+def metrics():
+    models = ROOT / "models"
+    out = {}
+    for key, name in (("test", "metrics.json"), ("image_training", "image_training.json"), ("fusion", "fusion_model.json"),
+                      ("normal", "normal_metrics.json")):
+        f = models / name
+        if f.exists():
+            data = json.loads(f.read_text())
+            out[key] = {"cv_macro_auroc": data.get("cv_macro_auroc"), "train_images": data.get("train_images")} if key == "fusion" else data
+    if not out:
+        return JSONResponse({"error": "No evaluation found. Run python ml/evaluate.py"}, status_code=404)
+    return out
 
 
-@app.get("/api/sample-images")
-async def get_sample_images():
-    """Returns curated test cases from the dataset for instant 1-click evaluation."""
-    samples = []
-    sample_classes = ["Pneumonia", "Cardiomegaly", "Effusion", "Pneumothorax", "Edema", "Atelectasis"]
-    test_base = DATASET_DIR / "XRays" / "test"
-
-    for cls in sample_classes:
-        cls_dir = test_base / cls
-        if cls_dir.exists():
-            files = sorted(
-                list(cls_dir.glob("*.png")) + list(cls_dir.glob("*.jpg")) + list(cls_dir.glob("*.jpeg"))
-            )
-            if files:
-                chosen = files[0]
-                samples.append({
-                    "class_name": cls,
-                    "filename": chosen.name,
-                    "path": str(chosen),
-                    "caption": f"Test Study · {cls}",
-                })
-
-    return JSONResponse({"ok": True, "samples": samples})
-
-
-@app.get("/api/sample-image-file")
-async def get_sample_image_file(path: str):
-    safe_path = _resolve_dataset_image(path)
-    if safe_path is not None:
-        return FileResponse(str(safe_path))
-    raise HTTPException(status_code=404, detail="Image not found")
+@app.get("/api/chat/suggestions")
+def chat_suggestions(on_case: bool = False):
+    return {"suggestions": guide.suggestions(on_case)}
 
 
 @app.post("/api/chat")
-async def clinical_copilot(request: Request):
-    try:
-        body = await request.json()
-    except Exception:
-        raise HTTPException(status_code=400, detail="Invalid JSON payload.")
+async def chat(request: Request):
+    body = await request.json()
+    case_id = body.get("case_id")
+    case_id = int(case_id) if isinstance(case_id, (int, str)) and str(case_id).isdigit() else None
+    return guide.reply(str(body.get("message", "")), case_id)
 
-    query = str(body.get("message", "")).lower().strip()
-    if not query:
-        return JSONResponse({
-            "ok": True,
-            "reply": "Please enter a clinical question regarding chest X-ray findings, XAI heatmaps, or workup guidelines.",
-            "suggestions": ["Explain Grad-CAM", "Pneumonia Workup", "How LIME works"],
-        })
 
-    if "grad-cam" in query or "gradcam" in query:
-        reply = (
-            "Grad-CAM (Gradient-weighted Class Activation Mapping) computes gradients of the target pathology score "
-            "with respect to ResNet-18 layer4[-1] feature maps. Red/amber zones mark anatomical lung regions driving the prediction."
-        )
-    elif "lime" in query:
-        reply = (
-            "LIME partitions the radiograph into superpixel quadrants and runs 60 perturbation masks fitted via Ridge regression, "
-            "highlighting green quadrants as supporting evidence and red quadrants as contradicting."
-        )
-    elif "shap" in query:
-        reply = (
-            "Multimodal SHAP attributes Shapley importance across imaging deep saliency, patient symptoms (e.g., fever, cough, dyspnea), "
-            "and demographic priors to show what shifted the final decision."
-        )
-    elif "pneumonia" in query:
-        reply = (
-            "For suspected Pneumonia, IDSA/ATS guidelines recommend CBC with differential, sputum Gram stain & culture prior to antibiotics, "
-            "and serial procalcitonin tracking to guide therapy duration."
-        )
-    elif "pneumothorax" in query:
-        reply = (
-            "For Pneumothorax, immediately evaluate for tension physiology. Large or symptomatic cases require needle decompression or tube thoracostomy, "
-            "paired with continuous pulse oximetry and ABG."
-        )
-    elif "cardiomegaly" in query or "edema" in query:
-        reply = (
-            "For suspected Cardiomegaly or Pulmonary Edema, obtain a 12-lead ECG, Transthoracic Echocardiogram (TTE), and serum NT-proBNP; "
-            "if acute alveolar edema is present, initiate urgent IV loop diuretics."
-        )
-    elif "accuracy" in query or "dataset" in query or "metric" in query:
-        reply = (
-            "The vision backbone (ResNet-18) is trained on Dataset/XRays across 13 thoracic pathologies. When fused with patient symptoms via LeMoF "
-            "cross-modal attention, overall multimodal CDSS benchmark accuracy reaches 87.1%."
-        )
-    else:
-        reply = (
-            "CDSS Clinical Copilot: Ask me about Grad-CAM/LIME/SHAP interpretation, symptom correlation, "
-            "or evidence-based test recommendations (Pneumonia, Pneumothorax, Cardiomegaly, Edema, Effusion)."
-        )
-
-    return JSONResponse({
-        "ok": True,
-        "reply": reply,
-        "suggestions": ["Explain Grad-CAM", "Pneumonia Workup", "How LIME works"],
-    })
+# The frontend is mounted last so that /api/... and /figures/... take priority.
+app.mount("/", StaticFiles(directory=ROOT / "frontend", html=True), name="frontend")

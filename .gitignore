@@ -1,43 +1,30 @@
-# Dependencies
-node_modules/
+# Python
+__pycache__/
+*.py[cod]
 .venv/
 venv/
 env/
-
-# Next.js build & caches
-.next/
-out/
-dist/
-build/
-*.tsbuildinfo
-next-env.d.ts
-
-# Python bytecode & caches
-__pycache__/
-*.py[cod]
-*$py.class
 .pytest_cache/
 
-# Java / Maven build artifacts
-services/cdss-spring/target/
-
-# Dataset & large binary model weights
+# Data (download separately; see README)
 Dataset/
+
+# Model weights: large binaries. Only the model the app uses (~28 MB) is committed,
+# so the app runs right after cloning; experiment checkpoints stay local.
 models/*.pth
 models/*.pt
-models/*.onnx
-models/*.h5
+!models/image_model.pth
+models/image_outputs.npz
 
-# Local runtime databases & secrets
+# Local case database
 database/*.db
 database/*.db-wal
 database/*.db-shm
-database/*.sqlite*
-.env
-.env*.local
 
-# IDE & OS files
+# IDE / OS
 .vscode/
+.idea/
 .DS_Store
 Thumbs.db
 *.log
+.env

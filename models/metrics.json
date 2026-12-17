@@ -1,332 +1,165 @@
 {
-  "overall_accuracy": 14.15,
-  "total_train_samples": 1300,
-  "total_test_samples": 325,
-  "classes": [
-    "Atelectasis",
-    "Cardiomegaly",
-    "Consolidation",
-    "Edema",
-    "Effusion",
-    "Emphysema",
-    "Fibrosis",
-    "Infiltration",
-    "Mass",
-    "Nodule",
-    "Pleural_Thickening",
-    "Pneumonia",
-    "Pneumothorax"
-  ],
-  "epochs": 4,
-  "history": {
-    "train_loss": [
-      2.6556,
-      2.43,
-      2.3288,
-      2.2048
-    ],
-    "test_loss": [
-      2.5709,
-      2.5339,
-      2.5726,
-      2.5835
-    ],
-    "test_accuracy": [
-      8.31,
-      11.08,
-      14.77,
-      14.15
-    ]
-  },
-  "classification_report": {
-    "Atelectasis": {
-      "precision": 0.043478260869565216,
-      "recall": 0.04,
-      "f1-score": 0.041666666666666664,
-      "support": 25.0
+  "evaluated": "2026-12-17 05:19:12",
+  "image_model": "densenet121 (ImageNet-pretrained), 13 sigmoid outputs",
+  "fusion_model": "linear_fusion",
+  "test_images": 4572,
+  "test_patients": 1623,
+  "symptoms": "simulated (noisy-OR, ml/symptoms.py)",
+  "training_missing_rate": 0.15,
+  "conditions": {
+    "xray_only": {
+      "macro_auroc": 0.7407745225675727,
+      "per_class_auroc": {
+        "Atelectasis": 0.6961,
+        "Cardiomegaly": 0.8553,
+        "Consolidation": 0.6963,
+        "Edema": 0.8598,
+        "Effusion": 0.7286,
+        "Emphysema": 0.858,
+        "Fibrosis": 0.7716,
+        "Infiltration": 0.6485,
+        "Mass": 0.7023,
+        "Nodule": 0.6904,
+        "Pleural_Thickening": 0.695,
+        "Pneumonia": 0.6716,
+        "Pneumothorax": 0.7565
+      },
+      "top1_hit": 0.3121172353455818,
+      "top3_hit": 0.6038932633420823,
+      "macro_auroc_ci95": [
+        0.7305549243447481,
+        0.7493555548328387
+      ]
     },
-    "Cardiomegaly": {
-      "precision": 0.21428571428571427,
-      "recall": 0.6,
-      "f1-score": 0.3157894736842105,
-      "support": 25.0
+    "xray_symptoms": {
+      "macro_auroc": 0.7785688126637408,
+      "per_class_auroc": {
+        "Atelectasis": 0.7068,
+        "Cardiomegaly": 0.8669,
+        "Consolidation": 0.746,
+        "Edema": 0.875,
+        "Effusion": 0.753,
+        "Emphysema": 0.8924,
+        "Fibrosis": 0.8149,
+        "Infiltration": 0.6714,
+        "Mass": 0.7569,
+        "Nodule": 0.6955,
+        "Pleural_Thickening": 0.7335,
+        "Pneumonia": 0.7865,
+        "Pneumothorax": 0.8225
+      },
+      "top1_hit": 0.3641732283464567,
+      "top3_hit": 0.6528871391076115,
+      "macro_auroc_ci95": [
+        0.7703742064536763,
+        0.7866004778370321
+      ]
     },
-    "Consolidation": {
-      "precision": 0.15789473684210525,
-      "recall": 0.12,
-      "f1-score": 0.13636363636363635,
-      "support": 25.0
+    "xray_shuffled": {
+      "macro_auroc": 0.7002945314770261,
+      "per_class_auroc": {
+        "Atelectasis": 0.6648,
+        "Cardiomegaly": 0.8308,
+        "Consolidation": 0.6387,
+        "Edema": 0.8233,
+        "Effusion": 0.7114,
+        "Emphysema": 0.8388,
+        "Fibrosis": 0.7386,
+        "Infiltration": 0.5963,
+        "Mass": 0.6563,
+        "Nodule": 0.6687,
+        "Pleural_Thickening": 0.6835,
+        "Pneumonia": 0.566,
+        "Pneumothorax": 0.6863
+      },
+      "top1_hit": 0.26399825021872264,
+      "top3_hit": 0.5459317585301837,
+      "macro_auroc_ci95": [
+        0.6901940831737551,
+        0.7082654485339859
+      ]
     },
-    "Edema": {
-      "precision": 0.13559322033898305,
-      "recall": 0.32,
-      "f1-score": 0.19047619047619047,
-      "support": 25.0
+    "symptoms_only": {
+      "macro_auroc": 0.6700931516028091,
+      "per_class_auroc": {
+        "Atelectasis": 0.6132,
+        "Cardiomegaly": 0.6472,
+        "Consolidation": 0.6778,
+        "Edema": 0.704,
+        "Effusion": 0.634,
+        "Emphysema": 0.7417,
+        "Fibrosis": 0.6849,
+        "Infiltration": 0.6201,
+        "Mass": 0.6785,
+        "Nodule": 0.5874,
+        "Pleural_Thickening": 0.6346,
+        "Pneumonia": 0.7536,
+        "Pneumothorax": 0.7341
+      },
+      "top1_hit": 0.23140857392825898,
+      "top3_hit": 0.4921259842519685,
+      "macro_auroc_ci95": [
+        0.6622225708331743,
+        0.6790352056192326
+      ]
     },
-    "Effusion": {
-      "precision": 0.0,
-      "recall": 0.0,
-      "f1-score": 0.0,
-      "support": 25.0
-    },
-    "Emphysema": {
-      "precision": 0.16666666666666666,
-      "recall": 0.12,
-      "f1-score": 0.13953488372093023,
-      "support": 25.0
-    },
-    "Fibrosis": {
-      "precision": 0.1935483870967742,
-      "recall": 0.24,
-      "f1-score": 0.21428571428571427,
-      "support": 25.0
-    },
-    "Infiltration": {
-      "precision": 0.16666666666666666,
-      "recall": 0.04,
-      "f1-score": 0.06451612903225806,
-      "support": 25.0
-    },
-    "Mass": {
-      "precision": 0.09090909090909091,
-      "recall": 0.04,
-      "f1-score": 0.05555555555555555,
-      "support": 25.0
-    },
-    "Nodule": {
-      "precision": 0.0625,
-      "recall": 0.04,
-      "f1-score": 0.04878048780487805,
-      "support": 25.0
-    },
-    "Pleural_Thickening": {
-      "precision": 0.08,
-      "recall": 0.08,
-      "f1-score": 0.08,
-      "support": 25.0
-    },
-    "Pneumonia": {
-      "precision": 0.0,
-      "recall": 0.0,
-      "f1-score": 0.0,
-      "support": 25.0
-    },
-    "Pneumothorax": {
-      "precision": 0.17857142857142858,
-      "recall": 0.2,
-      "f1-score": 0.18867924528301888,
-      "support": 25.0
-    },
-    "accuracy": 0.14153846153846153,
-    "macro avg": {
-      "precision": 0.11462416709592269,
-      "recall": 0.14153846153846156,
-      "f1-score": 0.11351138329792762,
-      "support": 325.0
-    },
-    "weighted avg": {
-      "precision": 0.11462416709592267,
-      "recall": 0.14153846153846153,
-      "f1-score": 0.11351138329792762,
-      "support": 325.0
+    "perturbed_table": {
+      "macro_auroc": 0.7791162175125439,
+      "per_class_auroc": {
+        "Atelectasis": 0.7044,
+        "Cardiomegaly": 0.8656,
+        "Consolidation": 0.7565,
+        "Edema": 0.8794,
+        "Effusion": 0.7486,
+        "Emphysema": 0.888,
+        "Fibrosis": 0.8257,
+        "Infiltration": 0.6631,
+        "Mass": 0.7563,
+        "Nodule": 0.6987,
+        "Pleural_Thickening": 0.7206,
+        "Pneumonia": 0.7974,
+        "Pneumothorax": 0.8244
+      },
+      "top1_hit": 0.36395450568678916,
+      "top3_hit": 0.6520122484689413,
+      "macro_auroc_ci95": [
+        0.771145132902153,
+        0.7867901579775991
+      ]
     }
   },
-  "confusion_matrix": [
-    [
-      1,
-      9,
-      2,
-      5,
-      3,
-      0,
-      1,
-      0,
-      1,
-      0,
-      2,
-      0,
-      1
-    ],
-    [
-      0,
-      15,
-      0,
-      5,
-      0,
-      1,
-      0,
-      0,
-      0,
-      3,
-      0,
-      1,
-      0
-    ],
-    [
-      1,
-      2,
-      3,
-      11,
-      2,
-      2,
-      1,
-      0,
-      0,
-      2,
-      1,
-      0,
-      0
-    ],
-    [
-      1,
-      3,
-      2,
-      8,
-      3,
-      1,
-      0,
-      0,
-      0,
-      3,
-      1,
-      2,
-      1
-    ],
-    [
-      4,
-      5,
-      2,
-      5,
-      0,
-      2,
-      1,
-      0,
-      1,
-      0,
-      1,
-      0,
-      4
-    ],
-    [
-      3,
-      2,
-      0,
-      2,
-      0,
-      3,
-      1,
-      1,
-      0,
-      3,
-      4,
-      0,
-      6
-    ],
-    [
-      3,
-      7,
-      1,
-      1,
-      0,
-      1,
-      6,
-      0,
-      1,
-      1,
-      4,
-      0,
-      0
-    ],
-    [
-      2,
-      6,
-      2,
-      3,
-      0,
-      1,
-      3,
-      1,
-      1,
-      1,
-      2,
-      2,
-      1
-    ],
-    [
-      4,
-      4,
-      0,
-      3,
-      0,
-      0,
-      5,
-      0,
-      1,
-      0,
-      2,
-      2,
-      4
-    ],
-    [
-      0,
-      8,
-      4,
-      1,
-      0,
-      0,
-      5,
-      0,
-      1,
-      1,
-      2,
-      1,
-      2
-    ],
-    [
-      0,
-      4,
-      2,
-      2,
-      0,
-      2,
-      4,
-      1,
-      4,
-      1,
-      2,
-      1,
-      2
-    ],
-    [
-      1,
-      2,
-      1,
-      11,
-      0,
-      1,
-      3,
-      2,
-      0,
-      1,
-      1,
-      0,
-      2
-    ],
-    [
-      3,
-      3,
-      0,
-      2,
-      0,
-      4,
-      1,
-      1,
-      1,
-      0,
-      3,
-      2,
-      5
+  "gain_xray_symptoms_minus_xray_only": {
+    "macro_auroc": 0.03779429009616808,
+    "ci95": [
+      0.031985262795170465,
+      0.04353145002721601
     ]
+  },
+  "missing_symptom_curve": [
+    {
+      "missing_rate": 0.0,
+      "macro_auroc": 0.7875483923233084
+    },
+    {
+      "missing_rate": 0.15,
+      "macro_auroc": 0.7785688126637408
+    },
+    {
+      "missing_rate": 0.3,
+      "macro_auroc": 0.7701470803710487
+    },
+    {
+      "missing_rate": 0.5,
+      "macro_auroc": 0.7601944343533393
+    },
+    {
+      "missing_rate": 0.75,
+      "macro_auroc": 0.7474476105324742
+    },
+    {
+      "missing_rate": 1.0,
+      "macro_auroc": 0.7365888109214752
+    }
   ],
-  "trained_date": "2026-11-18 14:48:25"
+  "bootstrap_resamples": 500
 }

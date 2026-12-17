@@ -1,0 +1,733 @@
+[
+ {
+  "id": "overview",
+  "topic": "Project",
+  "q": [
+   "what is this project",
+   "what does this system do",
+   "explain the project",
+   "what is this",
+   "overview",
+   "tell me about this app",
+   "what is cdss",
+   "summary of project"
+  ],
+  "a": "This is a <b>Clinical Decision Support System</b> for chest X-rays. A doctor uploads a chest X-ray and answers a few symptom questions. The system then:<ul><li>ranks 13 chest findings (pneumonia, effusion, pneumothorax…) by probability, first from the X-ray alone, then combined with the symptoms;</li><li>says whether the X-ray most likely looks normal;</li><li>suggests the next best question to ask, an urgency level and tests to consider;</li><li>explains itself with Grad-CAM, LIME and SHAP.</li></ul>Its main result: adding symptoms raises accuracy from {xray_auroc} to {fused_auroc} AUROC on {test_images} held-out test X-rays.",
+  "related": [
+   "users",
+   "flow",
+   "results"
+  ]
+ },
+ {
+  "id": "users",
+  "topic": "Project",
+  "q": [
+   "who is this for",
+   "who can use it",
+   "is it for patients",
+   "can patients use it",
+   "for doctors or normal users",
+   "target users",
+   "who should use"
+  ],
+  "a": "It is built for <b>clinicians</b>, especially general practitioners and doctors in emergency or rural settings without a radiologist on site. It supports their judgement; it does not replace it. It is <b>not for patients</b>: they usually can't act on a differential diagnosis and suggested tests, and because the model can be wrong, a person without medical training could be falsely alarmed or falsely reassured.",
+  "related": [
+   "overview",
+   "safety",
+   "flow"
+  ]
+ },
+ {
+  "id": "flow",
+  "topic": "Using the app",
+  "q": [
+   "how do i use it",
+   "how to use the app",
+   "steps",
+   "workflow",
+   "how does the flow work",
+   "what are the steps",
+   "guide me"
+  ],
+  "a": "A case goes through four steps:<ol><li><b>Intake</b>: upload a frontal chest X-ray (or pick a test example) and optional patient details.</li><li><b>First read</b>: what the X-ray model says on its own, with a Grad-CAM heatmap.</li><li><b>Questions</b>: one symptom question at a time, best question first (Yes / No / Don't know, or keys Y / N / ?). You can switch to the full checklist and finish at any time.</li><li><b>Report</b>: most likely finding, urgency, ranking, suggested tests, explanations, clinician review and print.</li></ol>Every case is saved in the <b>Worklist</b>.",
+  "related": [
+   "next_question",
+   "worklist",
+   "report"
+  ]
+ },
+ {
+  "id": "report",
+  "topic": "Using the app",
+  "q": [
+   "what is in the report",
+   "explain the report page",
+   "report step",
+   "what does the report show"
+  ],
+  "a": "The report shows: the most likely finding (or 'no significant abnormality') and the urgency level with the rules that fired; the chance the X-ray is normal; the ranking of all 13 findings, X-ray only (violet) vs with symptoms (blue); suggested tests; how each answer changed the result; Grad-CAM, LIME and SHAP explanations for any disease you choose; and the clinician review (confirm / correct / escalate with notes). It can be printed or saved as a PDF.",
+  "related": [
+   "urgency",
+   "tests",
+   "xai"
+  ]
+ },
+ {
+  "id": "worklist",
+  "topic": "Using the app",
+  "q": [
+   "what is the worklist",
+   "worklist page",
+   "saved cases",
+   "where are my cases",
+   "case list"
+  ],
+  "a": "The <b>Worklist</b> lists every saved case, most urgent first (URGENT, then PRIORITY, then ROUTINE), with the most likely finding, patient, date and review status. You can filter by review status (pending, confirmed, corrected, escalated) and click a case to reopen its report. It shows how the urgency indicator helps a doctor decide which X-ray to look at first.",
+  "related": [
+   "urgency",
+   "review"
+  ]
+ },
+ {
+  "id": "evaluation_page",
+  "topic": "Using the app",
+  "q": [
+   "what is the evaluation page",
+   "evaluation tab",
+   "metrics page",
+   "what does evaluation show"
+  ],
+  "a": "The <b>Evaluation</b> page proves the system works, on {test_images} test X-rays from {test_patients} patients that were never used for training: macro AUROC with 95% confidence intervals for X-ray only vs X-ray + symptoms, two control experiments (shuffled symptoms, symptoms only), the gain for each disease, what happens when answers are missing, and the normal-vs-abnormal results.",
+  "related": [
+   "results",
+   "controls",
+   "auroc"
+  ]
+ },
+ {
+  "id": "review",
+  "topic": "Using the app",
+  "q": [
+   "clinician review",
+   "confirm correct escalate",
+   "what is review status",
+   "human in the loop"
+  ],
+  "a": "Every result must be reviewed by a clinician, who marks it <b>confirmed</b> (agrees), <b>corrected</b> (disagrees, with notes), <b>escalated</b> (needs a senior or a specialist) or leaves it <b>pending</b>. This keeps a human in charge of every decision and records what was decided.",
+  "related": [
+   "worklist",
+   "safety"
+  ]
+ },
+ {
+  "id": "dataset",
+  "topic": "Data",
+  "q": [
+   "what dataset",
+   "which data did you use",
+   "training data",
+   "nih dataset",
+   "chestx-ray14",
+   "how many images",
+   "data source",
+   "how many x-rays",
+   "how many xrays were used",
+   "number of images",
+   "size of dataset"
+  ],
+  "a": "X-rays come from <b>NIH ChestX-ray14</b> (National Institutes of Health Clinical Center): a Kaggle copy with 16,410 frontal chest X-rays and 13 findings (an image can have several), plus {pool_normal_total} NIH 'No Finding' X-rays added for the normal check. Data is split <b>by patient</b>: 60% trains the X-ray model, 10% picks its best epoch, 30% trains the symptom fusion, and the test set ({test_images} images, {test_patients} patients) is used only for the final evaluation. No patient is in more than one part.",
+  "related": [
+   "patient_split",
+   "classes",
+   "symptoms_simulated"
+  ]
+ },
+ {
+  "id": "classes",
+  "topic": "Data",
+  "q": [
+   "which diseases",
+   "what diseases can it detect",
+   "list of diseases",
+   "13 classes",
+   "findings",
+   "what conditions"
+  ],
+  "a": "The 13 findings are: Atelectasis, Cardiomegaly, Consolidation, Edema, Effusion, Emphysema, Fibrosis, Infiltration, Mass, Nodule, Pleural Thickening, Pneumonia and Pneumothorax. A separate check estimates whether the X-ray shows <b>none</b> of them (normal). Tuberculosis and COVID-19 are not in this dataset.",
+  "related": [
+   "dataset",
+   "normal",
+   "tb"
+  ]
+ },
+ {
+  "id": "tb",
+  "topic": "Data",
+  "q": [
+   "can it detect tuberculosis",
+   "tb",
+   "covid",
+   "lung cancer",
+   "can it detect cancer"
+  ],
+  "a": "Not directly. NIH ChestX-ray14 has no tuberculosis or COVID-19 labels, so the model never learned them. Related findings it does score include Infiltration, Consolidation, Fibrosis, Mass and Nodule. A mass or nodule is <i>not</i> a cancer diagnosis; it only suggests further tests such as CT.",
+  "related": [
+   "classes",
+   "limitations"
+  ]
+ },
+ {
+  "id": "patient_split",
+  "topic": "Data",
+  "q": [
+   "data leakage",
+   "patient level split",
+   "how did you split",
+   "is test data separate",
+   "could the model have seen test images"
+  ],
+  "a": "All splits are <b>by patient</b>, not by image: one patient often has several X-rays, and if some were in training and others in the test set the results would be inflated. We verified that no test patient appears in any training part. Healthy X-rays added later follow the same rule, and the test set compares normal and abnormal X-rays from the same patient-ID range (same era), because a check showed scan era can otherwise act as a shortcut.",
+  "related": [
+   "dataset",
+   "shortcut"
+  ]
+ },
+ {
+  "id": "model",
+  "topic": "Models",
+  "q": [
+   "which model",
+   "what neural network",
+   "cnn",
+   "densenet",
+   "architecture",
+   "what ai model",
+   "deep learning model"
+  ],
+  "a": "The X-ray model is <b>DenseNet-121</b>, a convolutional neural network, pretrained on ImageNet and fine-tuned on 224×224 chest X-rays with 13 independent outputs (multi-label: one patient can have several findings). It trained on an NVIDIA RTX 2050 GPU with mixed precision. Its best validation macro AUROC was {val_auroc}.",
+  "related": [
+   "why_imagenet",
+   "experiments",
+   "fusion"
+  ]
+ },
+ {
+  "id": "why_imagenet",
+  "topic": "Models",
+  "q": [
+   "why imagenet",
+   "why not a chest x-ray pretrained model",
+   "why start from imagenet",
+   "transfer learning",
+   "pretrained"
+  ],
+  "a": "Starting from ImageNet (photos) and fine-tuning is standard for medical images. We also tried DenseNet-121 models pretrained on other chest X-ray collections (CheXpert from Stanford, MIMIC-CXR from Boston). They validated <b>worse</b> on our data (0.706 and 0.636 vs 0.745), which matches published findings that chest X-ray models transfer poorly between hospitals.",
+  "related": [
+   "experiments",
+   "model"
+  ]
+ },
+ {
+  "id": "experiments",
+  "topic": "Models",
+  "q": [
+   "what else did you try",
+   "other experiments",
+   "resnet",
+   "bigger images",
+   "ensemble",
+   "320",
+   "why not higher resolution"
+  ],
+  "a": "Tried and compared on validation data: ResNet-18 (0.728), DenseNet-121 from ImageNet (<b>0.745, used</b>), CheXpert-pretrained (0.706), MIMIC-pretrained (0.636), an ensemble of DenseNet + ResNet (0.749, too small a gain for two models) and DenseNet at 320×320 instead of 224×224 (0.748, no meaningful gain for twice the compute). For fusion, a small neural network did no better than logistic regression (0.775 vs 0.775 in cross-validation), so the simpler, exactly explainable one was kept.",
+  "related": [
+   "model",
+   "fusion"
+  ]
+ },
+ {
+  "id": "accuracy_compare",
+  "topic": "Results",
+  "q": [
+   "is the accuracy good",
+   "how does it compare to published models",
+   "chexnet",
+   "why is accuracy not higher",
+   "state of the art"
+  ],
+  "a": "Published models on the full NIH dataset (110,000+ training images) reach about 0.80–0.84 macro AUROC from the X-ray alone. Ours reaches {xray_auroc} from about 7,000 training images on a laptop GPU, then {fused_auroc} with symptoms. The contribution of this project is not a bigger X-ray model but the <b>combination with symptoms</b>, the next best question, triage and explanations, measured with proper controls.",
+  "related": [
+   "results",
+   "auroc",
+   "limitations"
+  ]
+ },
+ {
+  "id": "symptoms_simulated",
+  "topic": "Symptoms",
+  "q": [
+   "where do symptoms come from",
+   "are symptoms real",
+   "simulated symptoms",
+   "synthetic symptoms",
+   "how were symptoms generated",
+   "noisy or",
+   "symptom data"
+  ],
+  "a": "The NIH data has no symptoms, so each training X-ray gets a <b>simulated</b> symptom profile generated from its true labels with a <b>noisy-OR</b> model (as in the classic QMR-DT medical network): each disease independently causes each symptom with probability P(symptom | disease), every symptom also has a background rate (e.g. smokers), and 15% of answers are randomly 'unknown'. The table was deliberately weakened so symptoms alone (AUROC {symptoms_only}) are weaker than the X-ray. This is stated everywhere in the app. Results show that the <b>method</b> works; real clinical accuracy needs real paired data (e.g. MIMIC-CXR with emergency notes).",
+  "related": [
+   "symptom_list",
+   "controls",
+   "limitations"
+  ]
+ },
+ {
+  "id": "symptom_list",
+  "topic": "Symptoms",
+  "q": [
+   "which symptoms",
+   "what questions are asked",
+   "list of symptoms",
+   "17 questions"
+  ],
+  "a": "The 17 questions: fever, productive cough, dry cough, recent breathlessness, long-standing breathlessness, breathless lying flat, leg swelling, pleuritic chest pain, sudden chest pain, coughing up blood, weight loss, night sweats, wheezing, smoking, asbestos exposure, recent surgery or bed rest, and chest trauma. Each can be yes, no or unknown.",
+  "related": [
+   "symptoms_simulated",
+   "next_question"
+  ]
+ },
+ {
+  "id": "fusion",
+  "topic": "Models",
+  "q": [
+   "how are symptoms combined",
+   "fusion",
+   "how does fusion work",
+   "logistic regression",
+   "how symptoms change probability",
+   "combine x-ray and symptoms"
+  ],
+  "a": "For each disease, a <b>logistic regression</b> combines the X-ray model's 13 outputs with the 17 symptom answers (+1 yes, −1 no, 0 unknown). In log-odds it is simply <i>X-ray evidence + symptom evidence</i>. It is trained on a separate 30% of patients the X-ray model never saw (stacking). Because it is linear, every answer's effect can be shown exactly (SHAP), and changing an answer recomputes the result in about a millisecond without re-running the X-ray model.",
+  "related": [
+   "shap",
+   "results",
+   "experiments"
+  ]
+ },
+ {
+  "id": "results",
+  "topic": "Results",
+  "q": [
+   "what are the results",
+   "accuracy",
+   "how accurate is it",
+   "performance",
+   "does adding symptoms help",
+   "main result",
+   "auroc result"
+  ],
+  "a": "On {test_images} test X-rays ({test_patients} patients) never used in training:<ul><li>X-ray only: macro AUROC <b>{xray_auroc}</b>, top-1 {xray_top1}, top-3 {xray_top3}</li><li>X-ray + symptoms: <b>{fused_auroc}</b>, top-1 {fused_top1}, top-3 {fused_top3}</li><li>Gain: <b>+{gain}</b> (95% CI +{gain_lo} to +{gain_hi}), so it is not luck.</li></ul>The biggest gain is for pneumonia: {pneumonia_xray} → {pneumonia_fused}.",
+  "related": [
+   "controls",
+   "auroc",
+   "per_disease"
+  ]
+ },
+ {
+  "id": "controls",
+  "topic": "Results",
+  "q": [
+   "control experiments",
+   "shuffled symptoms",
+   "how do you know symptoms really help",
+   "symptoms only",
+   "is the gain real"
+  ],
+  "a": "Two controls show the gain comes from the right place. <b>Shuffled symptoms</b> (each X-ray gets another patient's answers) drop to {shuffled}, below X-ray only: the model really uses the patient's own symptoms, not just extra inputs. <b>Symptoms only</b> reach {symptoms_only}: weaker than the X-ray, so the two sources add up. Accuracy also falls smoothly towards X-ray only as answers go missing.",
+  "related": [
+   "results",
+   "symptoms_simulated"
+  ]
+ },
+ {
+  "id": "per_disease",
+  "topic": "Results",
+  "q": [
+   "which disease improved most",
+   "per disease results",
+   "pneumonia accuracy",
+   "best disease",
+   "worst disease"
+  ],
+  "a": "Symptoms helped every disease. Largest gains: pneumonia {pneumonia_xray} → {pneumonia_fused}, then pneumothorax and mass. Smallest: nodule (few symptoms point to it). The full table is on the Evaluation page.",
+  "related": [
+   "results",
+   "classes"
+  ]
+ },
+ {
+  "id": "auroc",
+  "topic": "Glossary",
+  "q": [
+   "what is auroc",
+   "what is auc",
+   "roc curve",
+   "what does 0.78 mean",
+   "macro auroc"
+  ],
+  "a": "<b>AUROC</b> (area under the ROC curve) is the chance that the model scores a random patient <i>with</i> a finding higher than a random patient <i>without</i> it. 0.5 = guessing, 1.0 = perfect. <b>Macro</b> AUROC averages it over the 13 findings, so rare diseases count as much as common ones. Top-1 and top-3 are the share of X-rays whose first (or first three) ranked findings include a true one.",
+  "related": [
+   "results",
+   "ci"
+  ]
+ },
+ {
+  "id": "ci",
+  "topic": "Glossary",
+  "q": [
+   "confidence interval",
+   "what is 95% ci",
+   "bootstrap",
+   "is it statistically significant"
+  ],
+  "a": "A <b>95% confidence interval</b> shows how much a result could vary with a different sample of patients. We computed it with a patient-level bootstrap (500 resamples). The gain from symptoms is +{gain_lo} to +{gain_hi}; since the whole interval is above zero, the improvement is statistically reliable.",
+  "related": [
+   "auroc",
+   "results"
+  ]
+ },
+ {
+  "id": "percentages",
+  "topic": "Glossary",
+  "q": [
+   "why dont percentages add up to 100",
+   "percentages sum",
+   "what does the percentage mean",
+   "probability meaning"
+  ],
+  "a": "Each finding is scored <b>independently</b>, because a patient can have several (e.g. effusion and atelectasis together). So the 13 percentages don't add up to 100. Each is the model's estimate of that finding being present, given that the X-ray is abnormal.",
+  "related": [
+   "classes",
+   "normal"
+  ]
+ },
+ {
+  "id": "normal",
+  "topic": "Normal X-rays",
+  "q": [
+   "can it detect a normal xray",
+   "healthy x-ray",
+   "normal chest",
+   "no finding",
+   "what if the patient is healthy",
+   "normal vs abnormal",
+   "healthy person"
+  ],
+  "a": "Yes, with limits. The first version could not: the training data had only abnormal X-rays. We added {pool_normal_total} NIH 'No Finding' X-rays and trained a small layer on top of the unchanged X-ray model that estimates whether <b>any</b> finding is present; symptoms are combined with it the same way. On an era-matched test set it separates normal from abnormal with AUROC {normal_xray_auroc} (X-ray only) and {normal_fused_auroc} with symptoms. To avoid missing disease, it only says <b>'No significant abnormality'</b> when confident: on the test set that happens for {normal_sens_app} of healthy X-rays, while only {normal_abn_app} of abnormal X-rays are wrongly called normal. Other X-rays show their chance of being normal next to the disease ranking, and a 'normal' call never lowers the urgency level. NIH normal labels are noisy, which limits every model on this task.",
+  "related": [
+   "shortcut",
+   "limitations",
+   "percentages"
+  ]
+ },
+ {
+  "id": "shortcut",
+  "topic": "Explainability",
+  "q": [
+   "shortcut learning",
+   "why does grad-cam highlight corners",
+   "heatmap on edges",
+   "is the model cheating",
+   "confounding",
+   "era shortcut"
+  ],
+  "a": "Models can learn <b>shortcuts</b>: cues that correlate with a label in the data but are not the disease (Zech et al., 2018). Our Grad-CAM and LIME maps for pneumonia often highlight image borders and markers, a sign of this. When adding normal X-rays we found another: scans from different eras look different, so we built an era-matched test set. The app warns about this next to every heatmap. Finding and reporting these is part of using AI responsibly.",
+  "related": [
+   "gradcam",
+   "lime",
+   "limitations"
+  ]
+ },
+ {
+  "id": "xai",
+  "topic": "Explainability",
+  "q": [
+   "explainable ai",
+   "xai",
+   "how does it explain",
+   "why should i trust it",
+   "explanations",
+   "interpretability"
+  ],
+  "a": "Three methods answer three different questions:<ul><li><b>Grad-CAM</b>: where on the X-ray did the model look?</li><li><b>LIME</b>: which regions change the score if hidden?</li><li><b>SHAP</b>: how much did the X-ray and each symptom add to the final score?</li></ul>The app also shows X-ray-only vs final score for every disease and each answer's effect in percentage points. All appear side by side in the report for any disease you choose.",
+  "related": [
+   "gradcam",
+   "lime",
+   "shap"
+  ]
+ },
+ {
+  "id": "gradcam",
+  "topic": "Explainability",
+  "q": [
+   "what is grad-cam",
+   "gradcam",
+   "heatmap",
+   "red areas",
+   "how does grad cam work",
+   "explain grad-cam",
+   "explain gradcam"
+  ],
+  "a": "<b>Grad-CAM</b> (Selvaraju et al., 2017) takes the feature maps of the network's last convolutional block (DenseNet's denseblock4) and weights them by the gradient of the selected disease's score. Red areas raised that score. It shows <i>where</i> the model looked at coarse resolution, not <i>why</i>. If it highlights corners or text instead of the lungs, treat the score with caution.",
+  "related": [
+   "lime",
+   "shortcut",
+   "xai"
+  ]
+ },
+ {
+  "id": "lime",
+  "topic": "Explainability",
+  "q": [
+   "what is lime",
+   "lime explanation",
+   "green and red regions",
+   "how does lime work",
+   "r squared",
+   "explain lime",
+   "lime method",
+   "lime in this project"
+  ],
+  "a": "<b>LIME</b> (Ribeiro et al., 2016) splits the X-ray into a 7×7 grid, blurs out random combinations of regions 200 times, re-scores each version, and fits a weighted linear model. <span>Green</span> regions support the disease (hiding them lowers its score), red regions contradict it. Its <b>R²</b> shows how well this simple explanation matches the model: low R² means read it with caution. It takes about a second on the GPU.",
+  "related": [
+   "gradcam",
+   "shap",
+   "xai"
+  ]
+ },
+ {
+  "id": "shap",
+  "topic": "Explainability",
+  "q": [
+   "what is shap",
+   "shap values",
+   "shapley",
+   "how much did each symptom contribute",
+   "waterfall",
+   "log-odds",
+   "explain shap"
+  ],
+  "a": "<b>SHAP</b> (Lundberg &amp; Lee, 2017) splits a prediction fairly among its inputs, using Shapley values from game theory. Because the fusion model is linear, SHAP values are <b>exact</b>: φ = w × (x − average x). The report shows average patient → X-ray evidence → symptom evidence → final score, in log-odds, and the values add up exactly to the final score (checked: error 0).",
+  "related": [
+   "fusion",
+   "lime",
+   "xai"
+  ]
+ },
+ {
+  "id": "next_question",
+  "topic": "Novelty",
+  "q": [
+   "next best question",
+   "how is the question chosen",
+   "information gain",
+   "why this question",
+   "which question to ask",
+   "entropy"
+  ],
+  "a": "The system suggests the question whose answer is expected to reduce uncertainty the most. It takes the top three suspects, measures how uncertain the choice between them is (Shannon entropy, in bits), estimates the chance the answer is yes from the symptom model, re-runs the fusion for yes and for no, and computes the <b>expected information gain</b>: IG = H(now) − [P(yes)·H(yes) + P(no)·H(no)]. Questions are asked best first, like an experienced clinician narrowing a differential.",
+  "related": [
+   "flow",
+   "tests",
+   "novelty"
+  ]
+ },
+ {
+  "id": "urgency",
+  "topic": "Novelty",
+  "q": [
+   "urgency",
+   "triage",
+   "severity",
+   "what does urgent mean",
+   "priority routine",
+   "severity indicator",
+   "how is urgency decided"
+  ],
+  "a": "The urgency indicator (<b>URGENT / PRIORITY / ROUTINE</b>) says how soon a clinician should look. The data has no severity labels, so it is <b>rule-based and transparent</b>: each disease has a danger tier (pneumothorax and edema can be emergencies), probabilities above set thresholds raise the level (e.g. pneumothorax ≥ 30% → URGENT), and red-flag symptom combinations raise it directly (e.g. sudden chest pain with breathlessness). Every rule that fired is listed. Thresholds are prototype settings, not validated cut-offs.",
+  "related": [
+   "worklist",
+   "tests",
+   "novelty"
+  ]
+ },
+ {
+  "id": "tests",
+  "topic": "Novelty",
+  "q": [
+   "suggested tests",
+   "medical tests",
+   "which test should be done",
+   "differential tests",
+   "close probabilities",
+   "workup"
+  ],
+  "a": "When the top suspects are within 10 percentage points, the system suggests tests that <b>tell those specific diseases apart</b>, e.g. NT-proBNP for edema vs pneumonia, CT for mass vs nodule, lung ultrasound for pneumothorax vs pneumonia. Otherwise it lists the first-line workup for the leading finding. If the X-ray looks normal it suggests clinical review only. These are suggestions for a clinician, based on common guideline practice, not orders.",
+  "related": [
+   "next_question",
+   "urgency",
+   "novelty"
+  ]
+ },
+ {
+  "id": "novelty",
+  "topic": "Novelty",
+  "q": [
+   "what is novel",
+   "novelty",
+   "contribution",
+   "what is new in this project",
+   "unique features",
+   "why is this different"
+  ],
+  "a": "Beyond an X-ray classifier, this project contributes:<ol><li><b>X-ray + symptom fusion</b> with a measured, statistically reliable gain and proper controls.</li><li><b>Next best question</b> by expected information gain.</li><li><b>Urgency indicator</b> with transparent rules and red flags.</li><li><b>Differential test suggestions</b> when probabilities are close.</li><li><b>Three complementary explanations</b> (Grad-CAM, LIME, exact SHAP).</li><li><b>Normal-vs-abnormal check</b> with an era-matched evaluation.</li></ol>",
+  "related": [
+   "next_question",
+   "urgency",
+   "tests"
+  ]
+ },
+ {
+  "id": "limitations",
+  "topic": "Limitations",
+  "q": [
+   "limitations",
+   "weaknesses",
+   "what can go wrong",
+   "drawbacks",
+   "is it reliable",
+   "can it be wrong"
+  ],
+  "a": "<ul><li>Symptoms are <b>simulated</b>; real paired X-ray + symptom data is future work.</li><li>NIH labels were text-mined from reports and are noisy; pneumonia, consolidation and infiltration overlap heavily.</li><li>Normal detection is imperfect: some healthy X-rays are flagged.</li><li>Accuracy on X-rays from other hospitals, phone photos or children is likely lower.</li><li>Heatmaps show the model sometimes uses shortcuts (image borders, markers).</li><li>Urgency thresholds are prototype settings.</li></ul>It is a research prototype for decision support, not a diagnostic device.",
+  "related": [
+   "safety",
+   "shortcut",
+   "future"
+  ]
+ },
+ {
+  "id": "future",
+  "topic": "Limitations",
+  "q": [
+   "future work",
+   "improvements",
+   "what next",
+   "how can it be improved"
+  ],
+  "a": "Next steps: train and validate on real paired data (e.g. MIMIC-CXR with emergency-department notes); use the full NIH dataset and higher resolution; external validation on another hospital's X-rays; calibrate the urgency thresholds with clinicians; add login, role-based access and audit logs for deployment; and a prospective study comparing doctors with and without the system.",
+  "related": [
+   "limitations",
+   "security"
+  ]
+ },
+ {
+  "id": "safety",
+  "topic": "Limitations",
+  "q": [
+   "is it safe",
+   "can it replace a doctor",
+   "diagnosis",
+   "medical device",
+   "can i trust the result",
+   "is it approved"
+  ],
+  "a": "No, it cannot replace a doctor. It is a <b>research prototype for decision support</b>, not an approved diagnostic device. It gives a ranked list of possibilities, an urgency level and suggestions; a clinician must review every result, and the review is recorded with the case.",
+  "related": [
+   "users",
+   "review",
+   "limitations"
+  ]
+ },
+ {
+  "id": "security",
+  "topic": "Technical",
+  "q": [
+   "login",
+   "authentication",
+   "privacy",
+   "patient data security",
+   "accounts",
+   "is data secure"
+  ],
+  "a": "The prototype runs locally for one user and has no login. Cases are stored on the same computer in a SQLite file. A real deployment would need role-based access (clinician, technician, admin), per-user accountability for reviews, audit logs and encryption, in line with India's Digital Personal Data Protection Act, 2023.",
+  "related": [
+   "tech_stack",
+   "future"
+  ]
+ },
+ {
+  "id": "tech_stack",
+  "topic": "Technical",
+  "q": [
+   "tech stack",
+   "technologies used",
+   "what language",
+   "framework",
+   "backend frontend",
+   "how is it built"
+  ],
+  "a": "<ul><li><b>Models</b>: Python, PyTorch (DenseNet-121), scikit-learn (fusion, LIME regression, normal check).</li><li><b>Backend</b>: FastAPI JSON API, SQLite case store.</li><li><b>Frontend</b>: plain HTML, CSS and JavaScript modules, one file per screen and component, no build step.</li><li><b>Training</b>: NVIDIA RTX 2050 GPU with mixed precision.</li></ul>Everything runs offline on one laptop.",
+  "related": [
+   "run",
+   "security"
+  ]
+ },
+ {
+  "id": "run",
+  "topic": "Technical",
+  "q": [
+   "how to run",
+   "how do i start the app",
+   "installation",
+   "setup",
+   "requirements"
+  ],
+  "a": "Install the packages with <code>pip install -r requirements-ml.txt</code>, then run <code>python run.py</code> and open http://localhost:8001. The trained model files must be in <code>models/</code>. The README lists the commands to reproduce the whole pipeline (preprocess, train, fuse, evaluate).",
+  "related": [
+   "tech_stack"
+  ]
+ },
+ {
+  "id": "speed",
+  "topic": "Technical",
+  "q": [
+   "how fast",
+   "speed",
+   "inference time",
+   "how long does it take",
+   "gpu needed"
+  ],
+  "a": "Reading an X-ray takes well under a second on the GPU (a few seconds on CPU). Changing an answer takes about a millisecond, because only the fusion model reruns, not the X-ray model. LIME takes about a second because it scores 200 altered images. A GPU is only needed to train quickly; the app also runs on CPU.",
+  "related": [
+   "tech_stack",
+   "fusion"
+  ]
+ },
+ {
+  "id": "chatbot",
+  "topic": "Technical",
+  "q": [
+   "how do you work",
+   "are you an ai",
+   "who are you",
+   "what is this chatbot",
+   "how does the chatbot work"
+  ],
+  "a": "I am the project's guide. I answer from a curated knowledge base written from the project itself, and I read the live result numbers from the evaluation files, so I don't make things up. I work fully offline. On a case report I can also explain that case: ask \"why is this the top finding?\"",
+  "related": [
+   "overview",
+   "novelty"
+  ]
+ }
+]

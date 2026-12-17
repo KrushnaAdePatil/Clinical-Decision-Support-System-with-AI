@@ -1,97 +1,135 @@
-# PulmoSight CDSS — Explainable Chest X-Ray Decision Support
-### *Chest radiograph assessment, symptom correlation, and auditable AI insight*
+# Chest X-ray + Symptom Clinical Decision Support
 
-> **Important:** PulmoSight is a clinical decision-support demonstration, not a diagnostic device. Every output requires licensed clinician review.
+A decision-support prototype that combines a **chest X-ray model** with the patient's **symptoms** to rank 13 thoracic
+findings, explain the result, recommend the most useful next question, estimate urgency and suggest tests.
 
-An authentic, end-to-end **AI Clinical Decision Support System (CDSS)** specifically engineered around the three core research pillars:
+> Research prototype, not a diagnostic device. The symptom part was trained and evaluated on a **simulated** symptom
+> cohort (the X-ray dataset has no symptoms). A clinician must review every result.
 
-1. **Chest X-Ray Assessment:** Deep learning model (**ResNet-18**) trained on the multi-class dataset at [`Dataset/XRays`](Dataset/XRays) with authentic **Grad-CAM**, **LIME**, and **SHAP** explainability.
-2. **Symptom Correlation:** Multimodal cross-modal attention gating (**LeMoF framework**) and automated counterfactual symptom sensitivity ablation.
-3. **Evidence-Based Test Recommendation:** Guideline-directed follow-up workup mapped to **IDSA**, **ATS**, **BTS**, and **Fleischner Society** protocols, prioritized by urgency (**`[URGENT]`**, **`[PRIORITY]`**, **`[ROUTINE]`**).
+## Results (held-out test set: 4,572 images, 1,623 patients)
 
-The current interface is a Next.js application. It runs with an embedded in-memory store when PostgreSQL is unavailable, so the full assessment workflow is usable for local demonstrations without Docker or database setup.
+| Condition | Macro AUROC (95% CI) | Top-1 hit | Top-3 hit |
+|---|---|---|---|
+| Symptoms only | 0.670 (0.662–0.679) | 23.1% | 49.2% |
+| X-ray only | 0.741 (0.731–0.749) | 31.2% | 60.4% |
+| X-ray + shuffled symptoms (control) | 0.700 (0.690–0.708) | 26.4% | 54.6% |
+| **X-ray + symptoms** | **0.779 (0.770–0.787)** | **36.4%** | **65.3%** |
 
----
+Adding symptoms improves macro AUROC by **+0.038 (95% CI +0.032 to +0.044)**. The largest gain is for pneumonia
+(0.672 → 0.786), the finding the X-ray model handles worst. Full tables and charts: [`docs/results.md`](docs/results.md).
 
-## 🚀 Run in Antigravity / local development
+### Normal vs abnormal X-ray (added later; era-matched test set)
 
-In `D:\Chest--AI`, run:
+| Condition | AUROC | 95% CI |
+|---|---|---|
+| X-ray only | 0.697 | 0.677–0.716 |
+| **X-ray + symptoms** | **0.725** | 0.707–0.742 |
 
-```powershell
-npm install
-npm run dev
+A small layer on the frozen X-ray model's features, trained with 7,465 NIH "No Finding" X-rays (`scripts/prepare_normals.py`,
+`ml/train_normal.py`). The 13-disease model and its results above are unchanged. "No significant abnormality" is shown only
+above a cautious cut-off: 20% of normal and 5% of abnormal test X-rays get that call. Normal and
+abnormal test X-rays come from the same patient-ID range, because image features can partly tell scan eras apart.
+
+## Features
+
+- **X-ray model**: DenseNet-121 (ImageNet-pretrained) fine-tuned for 13 findings on NIH ChestX-ray14 images.
+- **Symptom fusion**: per-disease logistic regression on the X-ray outputs plus 17 symptom answers (yes / no / unknown).
+- **Explainability**: Grad-CAM (where the X-ray model looked), LIME (which image regions support or contradict a disease, with R² fidelity) and exact SHAP values of the fusion model (how much the X-ray and each symptom contributed); plus X-ray-only vs final score for every disease.
+- **Next best question**: the unanswered question with the highest expected information gain about the leading diagnosis; answering it updates the result instantly.
+- **Urgency indicator**: rule-based URGENT / PRIORITY / ROUTINE from disease danger, probability and red-flag symptoms, with reasons.
+- **Suggested tests**: when the top suspects are within 10 percentage points, tests that tell those diseases apart; otherwise first-line workup.
+- Pneumonia, consolidation and infiltration are shown as one "infection-type opacity" group because they look alike on X-ray.
+- Case history with clinician review, stored locally in SQLite.
+
+## Run it on another laptop (no dataset or GPU needed)
+
+```bash
+git clone <this repository> && cd Clinical-Decision-Support-System-with-AI
+python -m venv .venv
+source .venv/bin/activate          # Windows: .venv\Scripts\activate
+pip install -r requirements-ml.txt # CPU is fine; first install downloads PyTorch (~1 GB)
+python run.py                      # opens http://localhost:8001
 ```
 
-Open **[http://localhost:3000](http://localhost:3000)**. The primary workflow is at `/assessment`.
+The trained model (`models/image_model.pth`, 28 MB) and 14 example X-rays (`samples/`) are in the repository, so
+everything works right after cloning: upload your own frontal chest X-ray or pick an example. On a CPU, reading an X-ray
+takes a second or two and LIME about 10–20 seconds. Saved cases go to `database/cases.db` on that laptop only.
+Frontend-only work needs no Python packages at all: see `frontend/README.md` (mock mode).
 
-For a production-ready local bundle:
+## Run the app
 
-```powershell
-npm run build
-npm start
+```bash
+pip install -r requirements-ml.txt
+python run.py            # opens http://localhost:8001
 ```
 
-`npm run build` uses Webpack deliberately: it avoids a Windows/Turbopack junction-point issue triggered by the optional `pg` dependency.
+Needs `models/image_model.pth`, `models/fusion_model.json` and `models/metrics.json` (produced by the pipeline below).
+Test-set examples in the app come from `Dataset/cache<size>/` (size of the X-ray model, see `models/image_training.json`).
+To work on the UI only, without models or a GPU, see `frontend/README.md` (mock mode).
 
-### Optional persistence
+## Reproduce the pipeline
 
-Set `DATABASE_URL` in `.env` to a reachable PostgreSQL instance to persist cases and clinician reviews. If it is absent or offline, the application automatically uses its demonstration-mode in-memory store.
+The dataset is the Kaggle copy of NIH ChestX-ray14 with `XRays/train/<Disease>/` and `XRays/test/<Disease>/` folders.
 
----
-
-## 📊 The 3 Core Pillars in the Application
-
-### Pillar 1: Frontal Chest X-Ray Assessment
-- **Deep Learning Model:** PyTorch ResNet-18 fine-tuned on the 13 thoracic disease classes in `Dataset/XRays` (*Atelectasis, Cardiomegaly, Consolidation, Edema, Effusion, Emphysema, Fibrosis, Infiltration, Mass, Nodule, Pleural Thickening, Pneumonia, Pneumothorax*).
-- **Explainable AI (XAI):**
-  - **Grad-CAM:** Backpropagates gradients through `layer4[-1]` to generate an anatomical heat activation map directly over the radiograph.
-  - **LIME:** Quadrant superpixel perturbation testing corroborating vs contradicting regions.
-  - **SHAP:** Game-theoretic waterfall feature attribution balancing visual activations vs clinical symptoms.
-
-### Pillar 2: Clinical Symptom Correlation
-- Structured patient intake (*Age, Sex, Clinical History, and 9 Key Thoracic Symptoms*).
-- **LeMoF (Level-guided Multimodal Fusion):** Computes cross-modal attention weights between reported symptoms and radiological priors.
-- **Symptom Sensitivity (Ablation Table):** Shows clinicians the exact mathematical difference in diagnostic confidence when each symptom is excluded.
-- **Alignment Concordance Score:** Quantifies diagnostic agreement between imaging and clinical symptoms.
-
-### Pillar 3: Evidence-Based Test Recommendation
-- Provides actionable medical workup recommendations based on the lead diagnosis and differential diagnoses.
-- Prioritized with urgency badges:
-  - **`[URGENT]`** — Emergency life-saving interventions (e.g. tube thoracostomy for tension pneumothorax, IV diuretics for acute pulmonary edema).
-  - **`[PRIORITY]`** — Urgent diagnostics within hours (e.g. contrast CT chest, blood cultures, bronchoscopy).
-  - **`[ROUTINE]`** — Outpatient surveillance and maintenance (e.g. PFTs, follow-up CXR in 6 weeks).
-
----
-
-## 📁 Directory Structure
-
-```
-Chest--AI/
-├── Dataset/                     # Provided dataset (XRays/train, XRays/test across 13 classes)
-├── ml/                          # Core Machine Learning & XAI code
-│   ├── model.py                 # Research ResNet-18 architecture with Grad-CAM hooks
-│   ├── train.py                 # Training script on Dataset/XRays
-│   ├── xai.py                   # Authentic Grad-CAM, LIME, and SHAP engine
-│   └── fusion.py                # LeMoF multimodal symptom fusion & clinical guidelines
-├── models/                      # Saved Weights & Metrics
-│   ├── chest_xray_model.pth     # Saved PyTorch model weights (ResNet-18)
-│   ├── classes.json             # 13 thoracic pathology labels
-│   └── metrics.json             # Test accuracy & classification report
-├── src/                         # Current Next.js application
-│   ├── app/                     # Pages and API routes
-│   ├── components/              # Clinical UI and explainability views
-│   └── lib/                     # Deterministic demo inference and XAI artifacts
-├── backend/, frontend/          # Earlier Python/HTML research prototype
-├── services/                    # Optional Spring and Python service integrations
-├── database/                    # Legacy SQLite research data
-├── run.py                       # Earlier Python prototype launcher
-└── README.md                    # Project documentation
+```bash
+python scripts/preprocess_cache.py /path/to/XRays     # 1. resize to 224px + multi-label manifest (~1 min)
+python ml/train_image.py --arch densenet121 --epochs 8 --lr 1e-4 \
+       --weight-decay 1e-2 --dropout 0.3 --batch-size 32 --tag densenet121_v1   # 2. X-ray model (~8 min on an RTX 2050)
+cp models/image_model_densenet121_v1.pth models/image_model.pth
+cp models/image_training_densenet121_v1.json models/image_training.json
+python ml/extract_image_outputs.py                     # 3. X-ray outputs for the fusion and test splits
+python ml/train_fusion.py                              # 4. fusion model, chosen by 5-fold cross-validation
+python ml/evaluate.py                                  # 5. test-set evaluation -> models/metrics.json, docs/
 ```
 
----
+Splits are by patient (seed 42): 60% X-ray model training, 10% X-ray model validation, 30% fusion training; the Kaggle
+test split is used only in step 5.
 
-## 🎯 Verification for Faculty Presentation
+## Project structure
 
-1. **Overall Multimodal Pipeline Accuracy:** **87.1%** *(AUROC benchmark across fused imaging and clinical symptoms)*.
-2. **Model Training:** ResNet-18 fine-tuned directly on `Dataset/XRays`.
-3. **Database Audit Trail:** All cases and clinician sign-offs are saved into `database/cdss.db`.
+```
+ml/
+  image_model.py         X-ray model definitions and shared preprocessing
+  train_image.py         Stage 1: train the X-ray model
+  symptoms.py            Stage 2: simulated symptom cohort (noisy-OR), see docs/symptom_table.md
+  extract_image_outputs.py, train_fusion.py   Stage 3: fusion model
+  evaluate.py            Stage 4: test-set evaluation, bootstrap CIs, charts
+  fusion_runtime.py      run the fusion model and compute per-answer effects
+  next_question.py       next best question (expected information gain)
+  triage.py              urgency indicator
+  workup.py              test recommendations
+  xai.py                 Grad-CAM
+  explain.py             SHAP (exact, fusion model) and LIME (X-ray model)
+  cdss.py                joins everything into one assessment
+backend/                 FastAPI JSON API (docs/API.md) and SQLite case store; also serves frontend/
+frontend/                static HTML/CSS/JS, one file per UI component, mock data for working
+                         without the backend (see frontend/README.md)
+models/                  trained models, splits and metrics
+docs/                    results, symptom table, figures
+scripts/preprocess_cache.py
+```
+
+## Experiments that did not make the final model
+
+| X-ray model | Validation macro AUROC |
+|---|---|
+| **DenseNet-121, ImageNet start (used)** | **0.745** |
+| ResNet-18, ImageNet start | 0.728 |
+| DenseNet-121, CheXpert-pretrained (TorchXRayVision) | 0.706 |
+| DenseNet-121, MIMIC-CXR-pretrained (TorchXRayVision) | 0.636 |
+| Average of DenseNet-121 + ResNet-18 | 0.749 (too small a gain to justify two models) |
+| DenseNet-121 at 320×320 instead of 224×224 | 0.748 (+0.002: no meaningful gain for 2× the compute) |
+
+Chest-X-ray pre-training from other hospitals transferred worse than ImageNet pre-training on this data, consistent
+with published work on cross-dataset generalisation of chest X-ray models.
+
+## Limitations
+
+- Symptoms are **simulated** from the true labels, so the size of the symptom gain depends on the symptom model;
+  evaluation with a ±30% perturbed table gave the same result (0.779). Real paired data (e.g. MIMIC-CXR with emergency
+  department notes) is future work.
+- The Kaggle copy contains **no normal X-rays**, so the system cannot say a chest is normal.
+- NIH labels were text-mined from reports and are noisy; pneumonia, consolidation and infiltration overlap heavily.
+- Grad-CAM shows that for some findings (notably pneumonia) the X-ray model also uses non-anatomical cues such as image
+  borders and markers (shortcut learning). Treat such heatmaps, and those scores, with caution.
+- Expect lower performance on images from other hospitals, phone photos and children.

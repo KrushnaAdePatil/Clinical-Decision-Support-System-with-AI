@@ -1,0 +1,73 @@
+{
+  "model": "ResNet-18 (ImageNet-pretrained), 13 sigmoid outputs",
+  "train_images": 7235,
+  "val_images": 1131,
+  "epochs": 12,
+  "batch_size": 64,
+  "max_lr": 0.0003,
+  "best_epoch": 4,
+  "best_val_macro_auroc": 0.7259654869772868,
+  "history": [
+    {
+      "epoch": 1,
+      "train_loss": 0.5403935540038928,
+      "val_macro_auroc": 0.6535505305326741
+    },
+    {
+      "epoch": 2,
+      "train_loss": 0.28114954032729156,
+      "val_macro_auroc": 0.6750794570484915
+    },
+    {
+      "epoch": 3,
+      "train_loss": 0.2656077720158923,
+      "val_macro_auroc": 0.7119131901494515
+    },
+    {
+      "epoch": 4,
+      "train_loss": 0.25368128743319385,
+      "val_macro_auroc": 0.7259654869772868
+    },
+    {
+      "epoch": 5,
+      "train_loss": 0.23896329526880147,
+      "val_macro_auroc": 0.7249800566855212
+    },
+    {
+      "epoch": 6,
+      "train_loss": 0.22046498440008247,
+      "val_macro_auroc": 0.721021582556606
+    },
+    {
+      "epoch": 7,
+      "train_loss": 0.19575361432754887,
+      "val_macro_auroc": 0.7186476930132462
+    },
+    {
+      "epoch": 8,
+      "train_loss": 0.16520710671897484,
+      "val_macro_auroc": 0.7100797930781559
+    },
+    {
+      "epoch": 9,
+      "train_loss": 0.13167037175292462,
+      "val_macro_auroc": 0.7022390100813362
+    },
+    {
+      "epoch": 10,
+      "train_loss": 0.1054371312524365,
+      "val_macro_auroc": 0.6973274973651805
+    },
+    {
+      "epoch": 11,
+      "train_loss": 0.09065237845730993,
+      "val_macro_auroc": 0.7012379842944605
+    },
+    {
+      "epoch": 12,
+      "train_loss": 0.08439381341491126,
+      "val_macro_auroc": 0.7006559830326615
+    }
+  ],
+  "trained": "2026-12-17 04:06:28"
+}

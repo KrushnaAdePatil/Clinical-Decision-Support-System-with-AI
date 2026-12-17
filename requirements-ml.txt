@@ -1,0 +1,20 @@
+# Python 3.12+ (developed on 3.14). Install:  pip install -r requirements-ml.txt
+# For an NVIDIA GPU, install the CUDA build of torch/torchvision first, e.g.
+#   pip install torch==2.16.0+cu134 torchvision==0.29.2+cu134 --index-url https://download.pytorch.org/whl/cu134
+# CPU is enough to run the web app; a GPU only speeds up training.
+
+# web app
+fastapi>=0.115
+uvicorn[standard]>=0.34
+python-multipart>=0.0.20
+
+# models and evaluation
+numpy>=2.0
+Pillow>=10
+scikit-learn>=1.10          # LogisticRegression(alpha=...) needs 1.10+
+matplotlib>=3.8             # evaluation charts and heatmap colours
+torch>=2.5
+torchvision>=0.20
+
+# Not needed to run the app. Only for the chest-X-ray-pretrained experiment (--arch xrv-chex / xrv-mimic_ch):
+#   pip install torchxrayvision>=1.4

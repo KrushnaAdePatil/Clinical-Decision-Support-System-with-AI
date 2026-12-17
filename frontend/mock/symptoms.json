@@ -1,0 +1,89 @@
+{
+ "symptoms": [
+  {
+   "id": "fever",
+   "label": "Fever",
+   "detail": "Temperature of 38 \u00b0C or more"
+  },
+  {
+   "id": "productive_cough",
+   "label": "Productive cough",
+   "detail": "Cough bringing up sputum"
+  },
+  {
+   "id": "dry_cough",
+   "label": "Dry cough",
+   "detail": "Persistent cough without sputum"
+  },
+  {
+   "id": "acute_dyspnea",
+   "label": "Breathlessness, recent",
+   "detail": "Shortness of breath that began within the last 2 weeks"
+  },
+  {
+   "id": "chronic_dyspnea",
+   "label": "Breathlessness, long-standing",
+   "detail": "Shortness of breath worsening over months"
+  },
+  {
+   "id": "orthopnea",
+   "label": "Breathless lying flat",
+   "detail": "Needs to sit up or use extra pillows to breathe"
+  },
+  {
+   "id": "leg_swelling",
+   "label": "Leg swelling",
+   "detail": "Swollen ankles or legs (peripheral oedema)"
+  },
+  {
+   "id": "pleuritic_pain",
+   "label": "Chest pain on breathing",
+   "detail": "Sharp pain on deep breath or cough"
+  },
+  {
+   "id": "sudden_chest_pain",
+   "label": "Sudden chest pain",
+   "detail": "Abrupt one-sided chest pain with breathlessness"
+  },
+  {
+   "id": "hemoptysis",
+   "label": "Coughing up blood",
+   "detail": "Blood in sputum"
+  },
+  {
+   "id": "weight_loss",
+   "label": "Weight loss",
+   "detail": "Unintentional, more than 5% in 6 months"
+  },
+  {
+   "id": "night_sweats",
+   "label": "Night sweats",
+   "detail": "Drenching sweats at night"
+  },
+  {
+   "id": "wheezing",
+   "label": "Wheezing",
+   "detail": "Whistling sound when breathing out"
+  },
+  {
+   "id": "smoking",
+   "label": "Smoking history",
+   "detail": "Current or former smoker, 10+ pack-years"
+  },
+  {
+   "id": "asbestos",
+   "label": "Asbestos exposure",
+   "detail": "Occupational dust or asbestos exposure"
+  },
+  {
+   "id": "recent_surgery",
+   "label": "Recent surgery / bed rest",
+   "detail": "Surgery or immobility in the last 4 weeks"
+  },
+  {
+   "id": "chest_trauma",
+   "label": "Chest injury",
+   "detail": "Recent blow or injury to the chest"
+  }
+ ]
+}
