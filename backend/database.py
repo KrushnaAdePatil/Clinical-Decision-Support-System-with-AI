@@ -1,153 +1,98 @@
-"""
-SQLite Database Layer for AI-Powered Chest Disease Assessment CDSS
-Provides persistent case storage, audit trails, and clinician sign-off workflows
-without requiring external database servers or Docker.
+"""SQLite case store (database/cases.db). No server or Docker needed.
+
+Each case keeps the grayscale X-ray (at the model's input size) and the X-ray model's 13 logits, so
+answers can be changed and heatmaps regenerated without the original upload.
 """
 
 import json
 import sqlite3
-import uuid
+from datetime import datetime
 from pathlib import Path
 
-ROOT_DIR = Path(__file__).resolve().parent.parent
-DB_PATH = ROOT_DIR / "database" / "cdss.db"
+import numpy as np
+
+DB_PATH = Path(__file__).resolve().parent.parent / "database" / "cases.db"
+REVIEW_STATUSES = {"pending", "confirmed", "corrected", "escalated"}
 
 
-def get_connection():
+def _connect():
     DB_PATH.parent.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(str(DB_PATH))
+    conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
     return conn
 
 
+def _lead(result):
+    """What the worklist shows: "No_Finding" when the X-ray looks normal, else the top disease."""
+    return result.get("headline") or {"key": result["lead"]["disease"], "final": result["lead"]["final"]}
+
+
 def init_db():
-    conn = get_connection()
-    cursor = conn.cursor()
-    cursor.execute("""
-    CREATE TABLE IF NOT EXISTS cases (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        case_ref TEXT UNIQUE NOT NULL,
-        patient_name TEXT,
-        patient_age INTEGER,
-        patient_sex TEXT,
-        clinical_history TEXT,
-        symptoms TEXT,
-        image_filename TEXT,
-        top_diagnosis TEXT,
-        confidence REAL,
-        vision_confidence REAL,
-        alignment_score REAL,
-        predictions_json TEXT,
-        gradcam_b64 TEXT,
-        lime_b64 TEXT,
-        shap_json TEXT,
-        recommendations_json TEXT,
-        counterfactuals_json TEXT,
-        review_status TEXT DEFAULT 'pending',
-        clinician_notes TEXT DEFAULT '',
-        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-    );
-    """)
-    conn.commit()
-    conn.close()
+    with _connect() as conn:
+        conn.execute("""
+        CREATE TABLE IF NOT EXISTS cases (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            case_ref TEXT UNIQUE,
+            created_at TEXT NOT NULL,
+            patient_name TEXT, patient_age INTEGER, patient_sex TEXT, history TEXT,
+            image_name TEXT,
+            gray BLOB NOT NULL,
+            image_logits TEXT NOT NULL,
+            answers TEXT NOT NULL,
+            result TEXT NOT NULL,
+            lead TEXT, lead_final REAL, triage TEXT,
+            review_status TEXT DEFAULT 'pending', clinician_notes TEXT DEFAULT ''
+        )""")
 
 
-def generate_unique_case_ref(conn) -> str:
-    """Generates a collision-free sequential case reference like CX-1006."""
-    cursor = conn.cursor()
-    cursor.execute("SELECT COALESCE(MAX(id), 0) + 1 FROM cases")
-    next_id = cursor.fetchone()[0]
-    candidate = f"CX-{1000 + next_id}"
-    cursor.execute("SELECT 1 FROM cases WHERE case_ref = ?", (candidate,))
-    if cursor.fetchone() is None:
-        return candidate
-    return f"CX-{1000 + next_id}-{uuid.uuid4().hex[:4].upper()}"
+def save_case(patient: dict, image_name: str, gray: np.ndarray, logits, answers: dict, result: dict) -> tuple:
+    with _connect() as conn:
+        cur = conn.execute(
+            """INSERT INTO cases (created_at, patient_name, patient_age, patient_sex, history, image_name,
+                                  gray, image_logits, answers, result, lead, lead_final, triage)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            (datetime.now().isoformat(timespec="seconds"), patient.get("name"), patient.get("age"),
+             patient.get("sex"), patient.get("history"), image_name, gray.astype(np.uint8).tobytes(),
+             json.dumps([float(v) for v in logits]), json.dumps(answers), json.dumps(result),
+             _lead(result)["key"], _lead(result)["final"], result["triage"]["level"]))
+        case_id = cur.lastrowid
+        case_ref = f"CX-{1000 + case_id}"
+        conn.execute("UPDATE cases SET case_ref = ? WHERE id = ?", (case_ref, case_id))
+    return case_id, case_ref
 
 
-def save_case(data: dict) -> tuple[int, str]:
-    conn = get_connection()
-    try:
-        cursor = conn.cursor()
-        case_ref = data.get("case_ref") or generate_unique_case_ref(conn)
-        cursor.execute("""
-        INSERT INTO cases (
-            case_ref, patient_name, patient_age, patient_sex, clinical_history,
-            symptoms, image_filename, top_diagnosis, confidence, vision_confidence,
-            alignment_score, predictions_json, gradcam_b64, lime_b64, shap_json,
-            recommendations_json, counterfactuals_json, review_status, clinician_notes
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        """, (
-            case_ref,
-            data.get("patient_name", "Anonymous Patient"),
-            data.get("patient_age", 55),
-            data.get("patient_sex", "M"),
-            data.get("clinical_history", ""),
-            json.dumps(data.get("symptoms", [])),
-            data.get("image_filename", ""),
-            data.get("top_diagnosis"),
-            data.get("confidence"),
-            data.get("vision_confidence"),
-            data.get("alignment_score"),
-            json.dumps(data.get("predictions", {})),
-            data.get("gradcam_b64", ""),
-            data.get("lime_b64", ""),
-            json.dumps(data.get("shap_features", [])),
-            json.dumps(data.get("recommendations", [])),
-            json.dumps(data.get("counterfactuals", [])),
-            data.get("review_status", "pending"),
-            data.get("clinician_notes", ""),
-        ))
-        case_id = cursor.lastrowid
-        conn.commit()
-        return case_id, case_ref
-    finally:
-        conn.close()
+def update_assessment(case_id: int, answers: dict, result: dict):
+    with _connect() as conn:
+        conn.execute("UPDATE cases SET answers = ?, result = ?, lead = ?, lead_final = ?, triage = ? WHERE id = ?",
+                     (json.dumps(answers), json.dumps(result), _lead(result)["key"],
+                      _lead(result)["final"], result["triage"]["level"], case_id))
 
 
-def get_all_cases():
-    conn = get_connection()
-    try:
-        cursor = conn.cursor()
-        cursor.execute(
-            "SELECT id, case_ref, patient_name, patient_age, patient_sex, "
-            "top_diagnosis, confidence, review_status, created_at "
-            "FROM cases ORDER BY id DESC"
-        )
-        rows = cursor.fetchall()
-        return [dict(r) for r in rows]
-    finally:
-        conn.close()
+def get_case(case_id: int):
+    with _connect() as conn:
+        row = conn.execute("SELECT * FROM cases WHERE id = ?", (case_id,)).fetchone()
+    if row is None:
+        return None
+    case = dict(row)
+    pixels = np.frombuffer(row["gray"], dtype=np.uint8)
+    side = int(round(len(pixels) ** 0.5))  # square image at the model's input size
+    case["gray"] = pixels.reshape(side, side)
+    case["image_logits"] = json.loads(row["image_logits"])
+    case["answers"] = json.loads(row["answers"])
+    case["result"] = json.loads(row["result"])
+    return case
 
 
-def get_case_by_id(case_id: int):
-    conn = get_connection()
-    try:
-        cursor = conn.cursor()
-        cursor.execute("SELECT * FROM cases WHERE id = ?", (case_id,))
-        row = cursor.fetchone()
-        if not row:
-            return None
-        d = dict(row)
-        d["symptoms"] = json.loads(d["symptoms"] or "[]")
-        d["predictions"] = json.loads(d["predictions_json"] or "{}")
-        d["shap_features"] = json.loads(d["shap_json"] or "[]")
-        d["recommendations"] = json.loads(d["recommendations_json"] or "[]")
-        d["counterfactuals"] = json.loads(d["counterfactuals_json"] or "[]")
-        return d
-    finally:
-        conn.close()
+def list_cases(limit=200):
+    with _connect() as conn:
+        rows = conn.execute(
+            """SELECT id, case_ref, created_at, patient_name, patient_age, patient_sex, image_name,
+                      lead, lead_final, triage, review_status FROM cases ORDER BY id DESC LIMIT ?""", (limit,)).fetchall()
+    return [dict(r) for r in rows]
 
 
 def update_review(case_id: int, status: str, notes: str) -> bool:
-    conn = get_connection()
-    try:
-        cursor = conn.cursor()
-        cursor.execute(
-            "UPDATE cases SET review_status = ?, clinician_notes = ? WHERE id = ?",
-            (status, notes, case_id),
-        )
-        affected = cursor.rowcount
-        conn.commit()
-        return affected > 0
-    finally:
-        conn.close()
+    with _connect() as conn:
+        cur = conn.execute("UPDATE cases SET review_status = ?, clinician_notes = ? WHERE id = ?",
+                           (status, notes, case_id))
+    return cur.rowcount > 0

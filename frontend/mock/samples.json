@@ -1,0 +1,69 @@
+{
+ "samples": [
+  {
+   "disease": "Atelectasis",
+   "label": "Atelectasis",
+   "file": "test/00018404_013.jpg"
+  },
+  {
+   "disease": "Cardiomegaly",
+   "label": "Cardiomegaly",
+   "file": "test/00018448_004.jpg"
+  },
+  {
+   "disease": "Consolidation",
+   "label": "Consolidation",
+   "file": "test/00018418_000.jpg"
+  },
+  {
+   "disease": "Edema",
+   "label": "Edema",
+   "file": "test/00018527_007.jpg"
+  },
+  {
+   "disease": "Effusion",
+   "label": "Effusion",
+   "file": "test/00018404_014.jpg"
+  },
+  {
+   "disease": "Emphysema",
+   "label": "Emphysema",
+   "file": "test/00018429_001.jpg"
+  },
+  {
+   "disease": "Fibrosis",
+   "label": "Fibrosis",
+   "file": "test/00018404_009.jpg"
+  },
+  {
+   "disease": "Infiltration",
+   "label": "Infiltration",
+   "file": "test/00018387_035.jpg"
+  },
+  {
+   "disease": "Mass",
+   "label": "Mass",
+   "file": "test/00018400_000.jpg"
+  },
+  {
+   "disease": "Nodule",
+   "label": "Nodule",
+   "file": "test/00018390_000.jpg"
+  },
+  {
+   "disease": "Pleural_Thickening",
+   "label": "Pleural Thickening",
+   "file": "test/00018434_002.jpg"
+  },
+  {
+   "disease": "Pneumonia",
+   "label": "Pneumonia",
+   "file": "test/00018393_000.jpg"
+  },
+  {
+   "disease": "Pneumothorax",
+   "label": "Pneumothorax",
+   "file": "test/00018472_008.jpg"
+  }
+ ]
+}

@@ -1,0 +1,909 @@
+{
+ "case_id": 15,
+ "answers": {
+  "fever": true,
+  "productive_cough": true,
+  "dry_cough": null,
+  "acute_dyspnea": true,
+  "chronic_dyspnea": null,
+  "orthopnea": null,
+  "leg_swelling": null,
+  "pleuritic_pain": null,
+  "sudden_chest_pain": false,
+  "hemoptysis": null,
+  "weight_loss": false,
+  "night_sweats": null,
+  "wheezing": null,
+  "smoking": null,
+  "asbestos": null,
+  "recent_surgery": null,
+  "chest_trauma": null
+ },
+ "answered": 5,
+ "diseases": [
+  {
+   "disease": "Pneumonia",
+   "label": "Pneumonia",
+   "xray": 4.7,
+   "final": 32.9,
+   "change": 28.2
+  },
+  {
+   "disease": "Infiltration",
+   "label": "Infiltration",
+   "xray": 17.5,
+   "final": 25.7,
+   "change": 8.2
+  },
+  {
+   "disease": "Pneumothorax",
+   "label": "Pneumothorax",
+   "xray": 17.0,
+   "final": 10.0,
+   "change": -7.0
+  },
+  {
+   "disease": "Consolidation",
+   "label": "Consolidation",
+   "xray": 5.9,
+   "final": 9.3,
+   "change": 3.5
+  },
+  {
+   "disease": "Mass",
+   "label": "Mass",
+   "xray": 9.3,
+   "final": 9.3,
+   "change": 0.0
+  },
+  {
+   "disease": "Nodule",
+   "label": "Nodule",
+   "xray": 8.3,
+   "final": 9.3,
+   "change": 1.0
+  },
+  {
+   "disease": "Fibrosis",
+   "label": "Fibrosis",
+   "xray": 10.9,
+   "final": 5.8,
+   "change": -5.1
+  },
+  {
+   "disease": "Pleural_Thickening",
+   "label": "Pleural Thickening",
+   "xray": 3.9,
+   "final": 5.5,
+   "change": 1.6
+  },
+  {
+   "disease": "Effusion",
+   "label": "Effusion",
+   "xray": 2.3,
+   "final": 4.6,
+   "change": 2.3
+  },
+  {
+   "disease": "Atelectasis",
+   "label": "Atelectasis",
+   "xray": 7.3,
+   "final": 4.4,
+   "change": -2.9
+  },
+  {
+   "disease": "Edema",
+   "label": "Edema",
+   "xray": 2.1,
+   "final": 3.6,
+   "change": 1.5
+  },
+  {
+   "disease": "Emphysema",
+   "label": "Emphysema",
+   "xray": 0.6,
+   "final": 1.0,
+   "change": 0.5
+  },
+  {
+   "disease": "Cardiomegaly",
+   "label": "Cardiomegaly",
+   "xray": 0.7,
+   "final": 0.3,
+   "change": -0.4
+  }
+ ],
+ "display_rows": [
+  {
+   "group": "Infection-type opacity",
+   "final": 32.9,
+   "members": [
+    {
+     "disease": "Pneumonia",
+     "label": "Pneumonia",
+     "xray": 4.7,
+     "final": 32.9,
+     "change": 28.2
+    },
+    {
+     "disease": "Infiltration",
+     "label": "Infiltration",
+     "xray": 17.5,
+     "final": 25.7,
+     "change": 8.2
+    },
+    {
+     "disease": "Consolidation",
+     "label": "Consolidation",
+     "xray": 5.9,
+     "final": 9.3,
+     "change": 3.5
+    }
+   ]
+  },
+  {
+   "disease": "Pneumothorax",
+   "label": "Pneumothorax",
+   "xray": 17.0,
+   "final": 10.0,
+   "change": -7.0
+  },
+  {
+   "disease": "Mass",
+   "label": "Mass",
+   "xray": 9.3,
+   "final": 9.3,
+   "change": 0.0
+  },
+  {
+   "disease": "Nodule",
+   "label": "Nodule",
+   "xray": 8.3,
+   "final": 9.3,
+   "change": 1.0
+  },
+  {
+   "disease": "Fibrosis",
+   "label": "Fibrosis",
+   "xray": 10.9,
+   "final": 5.8,
+   "change": -5.1
+  },
+  {
+   "disease": "Pleural_Thickening",
+   "label": "Pleural Thickening",
+   "xray": 3.9,
+   "final": 5.5,
+   "change": 1.6
+  },
+  {
+   "disease": "Effusion",
+   "label": "Effusion",
+   "xray": 2.3,
+   "final": 4.6,
+   "change": 2.3
+  },
+  {
+   "disease": "Atelectasis",
+   "label": "Atelectasis",
+   "xray": 7.3,
+   "final": 4.4,
+   "change": -2.9
+  },
+  {
+   "disease": "Edema",
+   "label": "Edema",
+   "xray": 2.1,
+   "final": 3.6,
+   "change": 1.5
+  },
+  {
+   "disease": "Emphysema",
+   "label": "Emphysema",
+   "xray": 0.6,
+   "final": 1.0,
+   "change": 0.5
+  },
+  {
+   "disease": "Cardiomegaly",
+   "label": "Cardiomegaly",
+   "xray": 0.7,
+   "final": 0.3,
+   "change": -0.4
+  }
+ ],
+ "lead": {
+  "disease": "Pneumonia",
+  "label": "Pneumonia",
+  "xray": 4.7,
+  "final": 32.9,
+  "change": 28.2
+ },
+ "xray_lead": {
+  "disease": "Infiltration",
+  "label": "Infiltration",
+  "xray": 17.5,
+  "final": 25.7,
+  "change": 8.2
+ },
+ "contributions": [
+  {
+   "symptom": "fever",
+   "label": "Fever",
+   "answer": "yes",
+   "effects": [
+    {
+     "disease": "Pneumonia",
+     "points": 12.7
+    },
+    {
+     "disease": "Infiltration",
+     "points": 5.5
+    },
+    {
+     "disease": "Consolidation",
+     "points": 3.0
+    },
+    {
+     "disease": "Mass",
+     "points": -1.7
+    }
+   ]
+  },
+  {
+   "symptom": "productive_cough",
+   "label": "Productive cough",
+   "answer": "yes",
+   "effects": [
+    {
+     "disease": "Pneumonia",
+     "points": 8.4
+    },
+    {
+     "disease": "Infiltration",
+     "points": 4.2
+    },
+    {
+     "disease": "Consolidation",
+     "points": 3.2
+    },
+    {
+     "disease": "Pneumothorax",
+     "points": -1.5
+    }
+   ]
+  },
+  {
+   "symptom": "acute_dyspnea",
+   "label": "Breathlessness, recent",
+   "answer": "yes",
+   "effects": [
+    {
+     "disease": "Pneumonia",
+     "points": 6.9
+    },
+    {
+     "disease": "Infiltration",
+     "points": 4.6
+    },
+    {
+     "disease": "Pneumothorax",
+     "points": 4.3
+    },
+    {
+     "disease": "Pleural Thickening",
+     "points": -1.5
+    }
+   ]
+  },
+  {
+   "symptom": "sudden_chest_pain",
+   "label": "Sudden chest pain",
+   "answer": "no",
+   "effects": [
+    {
+     "disease": "Pneumothorax",
+     "points": -15.7
+    },
+    {
+     "disease": "Infiltration",
+     "points": 3.9
+    },
+    {
+     "disease": "Nodule",
+     "points": 1.3
+    },
+    {
+     "disease": "Atelectasis",
+     "points": 1.0
+    }
+   ]
+  },
+  {
+   "symptom": "weight_loss",
+   "label": "Weight loss",
+   "answer": "no",
+   "effects": [
+    {
+     "disease": "Mass",
+     "points": -6.4
+    },
+    {
+     "disease": "Pneumothorax",
+     "points": 1.5
+    },
+    {
+     "disease": "Pneumonia",
+     "points": 1.2
+    },
+    {
+     "disease": "Pleural Thickening",
+     "points": 1.1
+    }
+   ]
+  }
+ ],
+ "next_questions": {
+  "top_candidates": [
+   {
+    "disease": "Pneumonia",
+    "probability": 32.9
+   },
+   {
+    "disease": "Infiltration",
+    "probability": 25.7
+   },
+   {
+    "disease": "Pneumothorax",
+    "probability": 10.0
+   }
+  ],
+  "uncertainty_bits": 1.4434,
+  "close_call": true,
+  "gap_points": 7.3,
+  "questions": [
+   {
+    "symptom": "chest_trauma",
+    "question": "Does the patient have: chest injury? (Recent blow or injury to the chest)",
+    "info_gain_bits": 0.0761,
+    "p_yes": 0.069,
+    "if_yes": {
+     "entropy": 1.519393112591035,
+     "lead": "Pneumonia",
+     "probs": {
+      "Pneumonia": 32.1,
+      "Infiltration": 25.4,
+      "Pneumothorax": 14.8
+     }
+    },
+    "if_no": {
+     "entropy": 1.3559530149319121,
+     "lead": "Pneumonia",
+     "probs": {
+      "Pneumonia": 33.8,
+      "Infiltration": 26.0,
+      "Pneumothorax": 6.6
+     }
+    },
+    "label": "Chest injury",
+    "detail": "Recent blow or injury to the chest"
+   },
+   {
+    "symptom": "hemoptysis",
+    "question": "Does the patient have: coughing up blood? (Blood in sputum)",
+    "info_gain_bits": 0.0165,
+    "p_yes": 0.061,
+    "if_yes": {
+     "entropy": 1.457964084054482,
+     "lead": "Pneumonia",
+     "probs": {
+      "Pneumonia": 29.0,
+      "Infiltration": 25.7,
+      "Pneumothorax": 9.7
+     }
+    },
+    "if_no": {
+     "entropy": 1.4248638945739542,
+     "lead": "Pneumonia",
+     "probs": {
+      "Pneumonia": 37.1,
+      "Infiltration": 25.6,
+      "Pneumothorax": 10.3
+     }
+    },
+    "label": "Coughing up blood",
+    "detail": "Blood in sputum"
+   },
+   {
+    "symptom": "smoking",
+    "question": "Does the patient have: smoking history? (Current or former smoker, 10+ pack-years)",
+    "info_gain_bits": -0.0021,
+    "p_yes": 0.54,
+    "if_yes": {
+     "entropy": 1.4832813002054812,
+     "lead": "Pneumonia",
+     "probs": {
+      "Pneumonia": 30.6,
+      "Infiltration": 23.1,
+      "Pneumothorax": 11.5
+     }
+    },
+    "if_no": {
+     "entropy": 1.4013191218654897,
+     "lead": "Pneumonia",
+     "probs": {
+      "Pneumonia": 35.3,
+      "Infiltration": 28.5,
+      "Pneumothorax": 8.7
+     }
+    },
+    "label": "Smoking history",
+    "detail": "Current or former smoker, 10+ pack-years"
+   },
+   {
+    "symptom": "recent_surgery",
+    "question": "Does the patient have: recent surgery / bed rest? (Surgery or immobility in the last 4 weeks)",
+    "info_gain_bits": -0.0023,
+    "p_yes": 0.168,
+    "if_yes": {
+     "entropy": 1.437789308610105,
+     "lead": "Pneumonia",
+     "probs": {
+      "Pneumonia": 31.3,
+      "Infiltration": 26.3,
+      "Pneumothorax": 9.3
+     }
+    },
+    "if_no": {
+     "entropy": 1.447356197116508,
+     "lead": "Pneumonia",
+     "probs": {
+      "Pneumonia": 34.6,
+      "Infiltration": 25.1,
+      "Pneumothorax": 10.7
+     }
+    },
+    "label": "Recent surgery / bed rest",
+    "detail": "Surgery or immobility in the last 4 weeks"
+   },
+   {
+    "symptom": "dry_cough",
+    "question": "Does the patient have: dry cough? (Persistent cough without sputum)",
+    "info_gain_bits": -0.0041,
+    "p_yes": 0.308,
+    "if_yes": {
+     "entropy": 1.414761969750275,
+     "lead": "Pneumonia",
+     "probs": {
+      "Pneumonia": 33.6,
+      "Infiltration": 30.7,
+      "Pneumothorax": 9.1
+     }
+    },
+    "if_no": {
+     "entropy": 1.4620694771540077,
+     "lead": "Pneumonia",
+     "probs": {
+      "Pneumonia": 32.3,
+      "Infiltration": 21.2,
+      "Pneumothorax": 11.0
+     }
+    },
+    "label": "Dry cough",
+    "detail": "Persistent cough without sputum"
+   },
+   {
+    "symptom": "orthopnea",
+    "question": "Does the patient have: breathless lying flat? (Needs to sit up or use extra pillows to breathe)",
+    "info_gain_bits": -0.0052,
+    "p_yes": 0.09,
+    "if_yes": {
+     "entropy": 1.4275999553577008,
+     "lead": "Pneumonia",
+     "probs": {
+      "Pneumonia": 33.2,
+      "Infiltration": 22.0,
+      "Pneumothorax": 9.4
+     }
+    },
+    "if_no": {
+     "entropy": 1.450718433329393,
+     "lead": "Pneumonia",
+     "probs": {
+      "Pneumonia": 32.6,
+      "Infiltration": 29.7,
+      "Pneumothorax": 10.6
+     }
+    },
+    "label": "Breathless lying flat",
+    "detail": "Needs to sit up or use extra pillows to breathe"
+   },
+   {
+    "symptom": "leg_swelling",
+    "question": "Does the patient have: leg swelling? (Swollen ankles or legs (peripheral oedema))",
+    "info_gain_bits": -0.0056,
+    "p_yes": 0.133,
+    "if_yes": {
+     "entropy": 1.4336625144206696,
+     "lead": "Pneumonia",
+     "probs": {
+      "Pneumonia": 31.7,
+      "Infiltration": 23.0,
+      "Pneumothorax": 9.2
+     }
+    },
+    "if_no": {
+     "entropy": 1.4514466365258876,
+     "lead": "Pneumonia",
+     "probs": {
+      "Pneumonia": 34.1,
+      "Infiltration": 28.5,
+      "Pneumothorax": 10.9
+     }
+    },
+    "label": "Leg swelling",
+    "detail": "Swollen ankles or legs (peripheral oedema)"
+   },
+   {
+    "symptom": "chronic_dyspnea",
+    "question": "Does the patient have: breathlessness, long-standing? (Shortness of breath worsening over months)",
+    "info_gain_bits": -0.0153,
+    "p_yes": 0.233,
+    "if_yes": {
+     "entropy": 1.4118372106868353,
+     "lead": "Pneumonia",
+     "probs": {
+      "Pneumonia": 32.6,
+      "Infiltration": 24.4,
+      "Pneumothorax": 8.4
+     }
+    },
+    "if_no": {
+     "entropy": 1.4729096427896986,
+     "lead": "Pneumonia",
+     "probs": {
+      "Pneumonia": 33.3,
+      "Infiltration": 27.0,
+      "Pneumothorax": 11.8
+     }
+    },
+    "label": "Breathlessness, long-standing",
+    "detail": "Shortness of breath worsening over months"
+   },
+   {
+    "symptom": "wheezing",
+    "question": "Does the patient have: wheezing? (Whistling sound when breathing out)",
+    "info_gain_bits": -0.0171,
+    "p_yes": 0.162,
+    "if_yes": {
+     "entropy": 1.4179571682820025,
+     "lead": "Pneumonia",
+     "probs": {
+      "Pneumonia": 36.7,
+      "Infiltration": 27.4,
+      "Pneumothorax": 9.8
+     }
+    },
+    "if_no": {
+     "entropy": 1.4687157140610823,
+     "lead": "Pneumonia",
+     "probs": {
+      "Pneumonia": 29.4,
+      "Infiltration": 24.0,
+      "Pneumothorax": 10.2
+     }
+    },
+    "label": "Wheezing",
+    "detail": "Whistling sound when breathing out"
+   },
+   {
+    "symptom": "pleuritic_pain",
+    "question": "Does the patient have: chest pain on breathing? (Sharp pain on deep breath or cough)",
+    "info_gain_bits": -0.0176,
+    "p_yes": 0.17,
+    "if_yes": {
+     "entropy": 1.3855706387909483,
+     "lead": "Pneumonia",
+     "probs": {
+      "Pneumonia": 39.4,
+      "Infiltration": 23.4,
+      "Pneumothorax": 9.4
+     }
+    },
+    "if_no": {
+     "entropy": 1.4765277233908327,
+     "lead": "Infiltration",
+     "probs": {
+      "Pneumonia": 27.0,
+      "Infiltration": 28.0,
+      "Pneumothorax": 10.6
+     }
+    },
+    "label": "Chest pain on breathing",
+    "detail": "Sharp pain on deep breath or cough"
+   },
+   {
+    "symptom": "asbestos",
+    "question": "Does the patient have: asbestos exposure? (Occupational dust or asbestos exposure)",
+    "info_gain_bits": -0.0312,
+    "p_yes": 0.072,
+    "if_yes": {
+     "entropy": 1.3946117767858144,
+     "lead": "Pneumonia",
+     "probs": {
+      "Pneumonia": 34.0,
+      "Infiltration": 22.4,
+      "Pneumothorax": 8.2
+     }
+    },
+    "if_no": {
+     "entropy": 1.4808227223959238,
+     "lead": "Pneumonia",
+     "probs": {
+      "Pneumonia": 31.9,
+      "Infiltration": 29.2,
+      "Pneumothorax": 12.1
+     }
+    },
+    "label": "Asbestos exposure",
+    "detail": "Occupational dust or asbestos exposure"
+   },
+   {
+    "symptom": "night_sweats",
+    "question": "Does the patient have: night sweats? (Drenching sweats at night)",
+    "info_gain_bits": -0.0355,
+    "p_yes": 0.128,
+    "if_yes": {
+     "entropy": 1.3741218557961763,
+     "lead": "Pneumonia",
+     "probs": {
+      "Pneumonia": 38.8,
+      "Infiltration": 24.3,
+      "Pneumothorax": 8.5
+     }
+    },
+    "if_no": {
+     "entropy": 1.494359871419329,
+     "lead": "Pneumonia",
+     "probs": {
+      "Pneumonia": 27.6,
+      "Infiltration": 27.1,
+      "Pneumothorax": 11.6
+     }
+    },
+    "label": "Night sweats",
+    "detail": "Drenching sweats at night"
+   }
+  ]
+ },
+ "triage": {
+  "level": "PRIORITY",
+  "reasons": [
+   {
+    "level": "PRIORITY",
+    "reason": "Pneumonia 33% (danger tier PRIORITY, threshold 30%)"
+   },
+   {
+    "level": "PRIORITY",
+    "reason": "Red flag: Fever with recent breathlessness: possible severe infection"
+   }
+  ]
+ },
+ "workup": {
+  "mode": "differential",
+  "close_candidates": [
+   "Pneumonia",
+   "Infiltration"
+  ],
+  "tests": [
+   {
+    "test": "CBC, CRP and procalcitonin",
+    "why": "Support or exclude infection as the cause of the opacity",
+    "separates": [
+     "Pneumonia",
+     "Infiltration"
+    ]
+   }
+  ]
+ },
+ "normal": {
+  "xray": 69.9,
+  "final": 31.5,
+  "likely_normal": false,
+  "xray_likely_normal": false,
+  "threshold": 84.4,
+  "shap": [
+   {
+    "feature": "X-ray appearance",
+    "shap": 1.0029
+   },
+   {
+    "feature": "Breathlessness, recent = yes",
+    "shap": -0.4913
+   },
+   {
+    "feature": "Productive cough = yes",
+    "shap": -0.2841
+   },
+   {
+    "feature": "Fever = yes",
+    "shap": -0.2748
+   },
+   {
+    "feature": "Sudden chest pain = no",
+    "shap": 0.0278
+   },
+   {
+    "feature": "Weight loss = no",
+    "shap": 0.0191
+   }
+  ]
+ },
+ "headline": {
+  "key": "Pneumonia",
+  "label": "Pneumonia",
+  "final": 32.9
+ },
+ "shap": {
+  "disease": "Pneumonia",
+  "base_log_odds": -3.3495,
+  "final_log_odds": -0.7115,
+  "base_probability": 3.4,
+  "final_probability": 32.9,
+  "xray_total": 0.3565,
+  "symptom_total": 2.2816,
+  "additivity_error": 0.0,
+  "items": [
+   {
+    "feature": "Fever = yes",
+    "group": "symptom",
+    "shap": 0.9804
+   },
+   {
+    "feature": "Productive cough = yes",
+    "group": "symptom",
+    "shap": 0.5622
+   },
+   {
+    "feature": "Breathlessness, recent = yes",
+    "group": "symptom",
+    "shap": 0.4482
+   },
+   {
+    "feature": "X-ray score: Infiltration",
+    "group": "xray",
+    "shap": 0.2391
+   },
+   {
+    "feature": "Chest pain on breathing = unknown",
+    "group": "symptom",
+    "shap": 0.1749
+   },
+   {
+    "feature": "Night sweats = unknown",
+    "group": "symptom",
+    "shap": 0.171
+   },
+   {
+    "feature": "X-ray score: Fibrosis",
+    "group": "xray",
+    "shap": 0.1507
+   },
+   {
+    "feature": "Coughing up blood = unknown",
+    "group": "symptom",
+    "shap": -0.1384
+   },
+   {
+    "feature": "X-ray score: Pneumonia",
+    "group": "xray",
+    "shap": 0.1134
+   },
+   {
+    "feature": "X-ray score: Mass",
+    "group": "xray",
+    "shap": 0.1037
+   },
+   {
+    "feature": "Wheezing = unknown",
+    "group": "symptom",
+    "shap": 0.0924
+   },
+   {
+    "feature": "X-ray score: Edema",
+    "group": "xray",
+    "shap": -0.0689
+   },
+   {
+    "feature": "X-ray score: Cardiomegaly",
+    "group": "xray",
+    "shap": -0.061
+   },
+   {
+    "feature": "X-ray score: Effusion",
+    "group": "xray",
+    "shap": -0.0575
+   },
+   {
+    "feature": "X-ray score: Pneumothorax",
+    "group": "xray",
+    "shap": 0.0569
+   },
+   {
+    "feature": "X-ray score: Pleural Thickening",
+    "group": "xray",
+    "shap": -0.0501
+   },
+   {
+    "feature": "X-ray score: Nodule",
+    "group": "xray",
+    "shap": -0.0408
+   },
+   {
+    "feature": "Recent surgery / bed rest = unknown",
+    "group": "symptom",
+    "shap": -0.0398
+   },
+   {
+    "feature": "Asbestos exposure = unknown",
+    "group": "symptom",
+    "shap": 0.0341
+   },
+   {
+    "feature": "X-ray score: Emphysema",
+    "group": "xray",
+    "shap": -0.0331
+   },
+   {
+    "feature": "Leg swelling = unknown",
+    "group": "symptom",
+    "shap": -0.0321
+   },
+   {
+    "feature": "Chest injury = unknown",
+    "group": "symptom",
+    "shap": -0.0287
+   },
+   {
+    "feature": "X-ray score: Consolidation",
+    "group": "xray",
+    "shap": 0.0229
+   },
+   {
+    "feature": "Weight loss = no",
+    "group": "symptom",
+    "shap": 0.0193
+   },
+   {
+    "feature": "X-ray score: Atelectasis",
+    "group": "xray",
+    "shap": -0.0189
+   },
+   {
+    "feature": "Smoking history = unknown",
+    "group": "symptom",
+    "shap": 0.0128
+   },
+   {
+    "feature": "Sudden chest pain = no",
+    "group": "symptom",
+    "shap": 0.0123
+   },
+   {
+    "feature": "Dry cough = unknown",
+    "group": "symptom",
+    "shap": 0.0103
+   },
+   {
+    "feature": "Breathless lying flat = unknown",
+    "group": "symptom",
+    "shap": 0.0082
+   },
+   {
+    "feature": "Breathlessness, long-standing = unknown",
+    "group": "symptom",
+    "shap": -0.0057
+   }
+  ]
+ }
+}

@@ -1,0 +1,67 @@
+{
+ "task": "normal (NIH 'No Finding') vs abnormal (any of the 13 findings)",
+ "pool_images": 8775,
+ "pool_normal": 4172,
+ "test_images": 7525,
+ "test_normal": 2953,
+ "test_patients": 1967,
+ "patients_overlapping_pool_and_test": 0,
+ "test_patient_id_range": [
+  18387,
+  24692
+ ],
+ "normals_excluded_from_test_other_era": 340,
+ "gate_C": 0.001,
+ "gate_cv_auroc": {
+  "0.0003": 0.8164,
+  "0.001": 0.8194,
+  "0.003": 0.8165,
+  "0.01": 0.8078,
+  "0.03": 0.7979
+ },
+ "baseline_13_logits_cv_auroc": 0.7687,
+ "test": {
+  "xray_only": {
+   "auroc": 0.6970180094741797,
+   "ci95": [
+    0.6773942691613313,
+    0.7162440664767735
+   ],
+   "threshold": 0.5,
+   "sensitivity_normal": 0.6119200812732815,
+   "specificity_normal": 0.7025371828521435,
+   "accuracy": 0.6669767441860465
+  },
+  "xray_symptoms": {
+   "auroc": 0.7251433881465799,
+   "ci95": [
+    0.706922172261135,
+    0.7420159233739838
+   ],
+   "threshold": 0.5,
+   "sensitivity_normal": 0.6278360988824924,
+   "specificity_normal": 0.7115048118985127,
+   "accuracy": 0.6786710963455149
+  },
+  "xray_symptoms_at_app_cutoff": {
+   "threshold": 0.8444683023733749,
+   "sensitivity_normal": 0.19844226210633253,
+   "specificity_normal": 0.9481627296587927,
+   "accuracy": 0.653953488372093
+  },
+  "xray_shuffled_symptoms": {
+   "auroc": 0.6848036858582653
+  },
+  "symptoms_only": {
+   "auroc": 0.6442759991099996
+  },
+  "gain": {
+   "auroc": 0.02812537867240017,
+   "ci95": [
+    0.023972725149438073,
+    0.03248108143933051
+   ]
+  }
+ },
+ "bootstrap_resamples": 500
+}

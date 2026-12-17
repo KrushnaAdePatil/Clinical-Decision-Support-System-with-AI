@@ -1,0 +1,45 @@
+{
+  "model": "xrv-chex, 13 sigmoid outputs",
+  "weight_decay": 0.0001,
+  "dropout": 0.0,
+  "train_images": 7235,
+  "val_images": 1131,
+  "epochs": 6,
+  "batch_size": 32,
+  "max_lr": 0.0005,
+  "best_epoch": 6,
+  "best_val_macro_auroc": 0.705616531078506,
+  "history": [
+    {
+      "epoch": 1,
+      "train_loss": 0.42921228838705383,
+      "val_macro_auroc": 0.6456589969970026
+    },
+    {
+      "epoch": 2,
+      "train_loss": 0.2879704517864548,
+      "val_macro_auroc": 0.6746954447623466
+    },
+    {
+      "epoch": 3,
+      "train_loss": 0.28079054755183447,
+      "val_macro_auroc": 0.6897898662213069
+    },
+    {
+      "epoch": 4,
+      "train_loss": 0.2754954079874849,
+      "val_macro_auroc": 0.7004275764651849
+    },
+    {
+      "epoch": 5,
+      "train_loss": 0.2715697724339181,
+      "val_macro_auroc": 0.7047638205410249
+    },
+    {
+      "epoch": 6,
+      "train_loss": 0.2689292866703683,
+      "val_macro_auroc": 0.705616531078506
+    }
+  ],
+  "trained": "2026-12-17 05:16:58"
+}

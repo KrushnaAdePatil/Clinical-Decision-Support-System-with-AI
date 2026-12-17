@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>New case · Chest X-ray + Symptom Decision Support</title>
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🫁</text></svg>">
+  <script type="module" src="js/layout.js"></script>
+</head>
+<body>
+  <div id="app-header"></div>
+  <main class="main">
+    <!-- Case workflow: js/pages/workflow.js. Screens: js/screens/*.js -->
+    <div id="stepper"></div>
+    <div id="flash"></div>
+    <section id="screen-1"></section>   <!-- step 1, kept mounted so inputs survive going back -->
+    <section id="screen-n" hidden></section>   <!-- steps 2-4 -->
+  </main>
+  <script type="module" src="js/pages/workflow.js"></script>
+</body>
+</html>

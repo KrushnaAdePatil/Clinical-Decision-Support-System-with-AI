@@ -1,0 +1,162 @@
+{
+ "disease": "Edema",
+ "base_log_odds": -3.6803,
+ "final_log_odds": -3.2976,
+ "base_probability": 2.5,
+ "final_probability": 3.6,
+ "xray_total": -0.7376,
+ "symptom_total": 1.1203,
+ "additivity_error": 0.0,
+ "items": [
+  {
+   "feature": "Breathlessness, recent = yes",
+   "group": "symptom",
+   "shap": 0.4011
+  },
+  {
+   "feature": "Breathless lying flat = unknown",
+   "group": "symptom",
+   "shap": 0.3815
+  },
+  {
+   "feature": "Leg swelling = unknown",
+   "group": "symptom",
+   "shap": 0.3295
+  },
+  {
+   "feature": "X-ray score: Edema",
+   "group": "xray",
+   "shap": -0.2852
+  },
+  {
+   "feature": "X-ray score: Emphysema",
+   "group": "xray",
+   "shap": -0.2342
+  },
+  {
+   "feature": "X-ray score: Infiltration",
+   "group": "xray",
+   "shap": 0.1999
+  },
+  {
+   "feature": "X-ray score: Cardiomegaly",
+   "group": "xray",
+   "shap": -0.1649
+  },
+  {
+   "feature": "X-ray score: Pleural Thickening",
+   "group": "xray",
+   "shap": -0.1459
+  },
+  {
+   "feature": "X-ray score: Fibrosis",
+   "group": "xray",
+   "shap": -0.0991
+  },
+  {
+   "feature": "Fever = yes",
+   "group": "symptom",
+   "shap": -0.0903
+  },
+  {
+   "feature": "Asbestos exposure = unknown",
+   "group": "symptom",
+   "shap": -0.0675
+  },
+  {
+   "feature": "Breathlessness, long-standing = unknown",
+   "group": "symptom",
+   "shap": 0.0523
+  },
+  {
+   "feature": "X-ray score: Effusion",
+   "group": "xray",
+   "shap": -0.0512
+  },
+  {
+   "feature": "Coughing up blood = unknown",
+   "group": "symptom",
+   "shap": 0.0449
+  },
+  {
+   "feature": "X-ray score: Mass",
+   "group": "xray",
+   "shap": 0.0413
+  },
+  {
+   "feature": "Night sweats = unknown",
+   "group": "symptom",
+   "shap": 0.0284
+  },
+  {
+   "feature": "Smoking history = unknown",
+   "group": "symptom",
+   "shap": 0.024
+  },
+  {
+   "feature": "Recent surgery / bed rest = unknown",
+   "group": "symptom",
+   "shap": 0.0215
+  },
+  {
+   "feature": "Dry cough = unknown",
+   "group": "symptom",
+   "shap": -0.0179
+  },
+  {
+   "feature": "Weight loss = no",
+   "group": "symptom",
+   "shap": 0.0149
+  },
+  {
+   "feature": "X-ray score: Nodule",
+   "group": "xray",
+   "shap": 0.0103
+  },
+  {
+   "feature": "X-ray score: Consolidation",
+   "group": "xray",
+   "shap": -0.008
+  },
+  {
+   "feature": "Chest pain on breathing = unknown",
+   "group": "symptom",
+   "shap": -0.0054
+  },
+  {
+   "feature": "Sudden chest pain = no",
+   "group": "symptom",
+   "shap": 0.0049
+  },
+  {
+   "feature": "Productive cough = yes",
+   "group": "symptom",
+   "shap": -0.0038
+  },
+  {
+   "feature": "Wheezing = unknown",
+   "group": "symptom",
+   "shap": 0.0023
+  },
+  {
+   "feature": "X-ray score: Atelectasis",
+   "group": "xray",
+   "shap": 0.0021
+  },
+  {
+   "feature": "X-ray score: Pneumonia",
+   "group": "xray",
+   "shap": -0.0019
+  },
+  {
+   "feature": "X-ray score: Pneumothorax",
+   "group": "xray",
+   "shap": -0.0009
+  },
+  {
+   "feature": "Chest injury = unknown",
+   "group": "symptom",
+   "shap": -0.0001
+  }
+ ]
+}

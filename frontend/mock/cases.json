@@ -1,0 +1,17 @@
+{
+ "cases": [
+  {
+   "id": 15,
+   "case_ref": "CX-1015",
+   "created_at": "2026-12-17T06:40:47",
+   "patient_name": "Mock patient",
+   "patient_age": 54,
+   "patient_sex": "F",
+   "image_name": "sample:test/00018393_000.jpg",
+   "lead": "Pneumonia",
+   "lead_final": 32.9,
+   "triage": "PRIORITY",
+   "review_status": "pending"
+  }
+ ]
+}
