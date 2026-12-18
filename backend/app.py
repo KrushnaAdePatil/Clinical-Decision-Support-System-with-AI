@@ -49,6 +49,7 @@ from image_model import CLASSES  # noqa: E402
 from symptoms import SYMPTOMS  # noqa: E402
 
 MAX_UPLOAD_BYTES = 15 * 1024 * 1024
+STATIC_MAX_AGE = int(os.environ.get("CDSS_STATIC_MAX_AGE", "0"))  # seconds; 0 = always revalidate
 
 db.init_db()
 auth.init_db()
@@ -105,7 +106,11 @@ async def require_login(request: Request, call_next):
                 return RedirectResponse("/" + auth.HOME_PAGE[user["role"]], status_code=302)
         response = await call_next(request)
         # Always ask the server whether a page, script or style changed (a quick 304 if not), so browsers
-        # never run an old copy after an update.
+        # never run an old copy after an update. The public demo (CDSS_STATIC_MAX_AGE, set by scripts/go_live.sh)
+        # lets browsers keep scripts, styles, fonts and images for a few minutes instead: over a slow tunnel
+        # every check is a long round trip. HTML pages are always checked.
+        if STATIC_MAX_AGE and path.startswith(("/js/", "/css/", "/fonts/", "/img/")):
+            response.headers.setdefault("Cache-Control", f"private, max-age={STATIC_MAX_AGE}")
         response.headers.setdefault("Cache-Control", "no-cache")
         return response
     if path in PUBLIC_API or request.method == "OPTIONS":
