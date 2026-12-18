@@ -1,13 +1,13 @@
 // Admin page: create accounts, change role, disable/enable, reset password; read the audit log.
 // The backend refuses all of this for non-admins (403); this page is only linked for admins.
 import * as api from "../api.js";
-import { esc } from "../util.js";
+import { esc, istTime } from "../util.js";
 import * as profileForm from "../components/profile-form.js";
 
 const $ = (id) => document.getElementById(id);
 let me = null;
 let roles = ["doctor", "radiologist", "admin"];
-const when = (t) => (t ? esc(t.replace("T", " ").slice(0, 16)) : "—");
+const when = istTime;  // stored in UTC, shown in IST
 
 function flash(el, text, kind = "error") {
   $(el).innerHTML = text ? `<div class="${kind === "ok" ? "ok-msg" : "error"}">${text}</div>` : "";
