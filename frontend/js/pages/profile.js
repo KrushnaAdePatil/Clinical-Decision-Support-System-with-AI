@@ -1,12 +1,12 @@
 // My profile: every logged-in user sees their account and edits their own details.
 // Name and medical registration number are admin-only (the server refuses them here too).
 import * as api from "../api.js";
-import { esc } from "../util.js";
+import { esc, istTime } from "../util.js";
 import * as profileForm from "../components/profile-form.js";
 
 const $ = (id) => document.getElementById(id);
 const SELF = new Set(["hospital", "department", "experience_years", "age", "gender", "email", "phone"]);
-const when = (t) => (t ? esc(t.replace("T", " ").slice(0, 16)) + " UTC" : "—");
+const when = (t) => (t ? istTime(t) + " IST" : "—");
 
 function show(user) {
   const initials = user.full_name.replace(/^(dr\.?|prof\.?)\s+/i, "").split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase();

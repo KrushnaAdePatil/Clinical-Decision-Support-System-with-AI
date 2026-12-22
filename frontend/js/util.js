@@ -22,3 +22,20 @@ export function caseIdFromRef(ref) {
   if (m) return Number(m[1]) - 1000;
   return /^\d+$/.test(String(ref)) ? Number(ref) : null;
 }
+
+// Shows a stored time in Indian Standard Time as "2026-12-18 08:47". Account and audit times are stored in
+// UTC with an offset ("...+00:00") and are converted; case times are stored without an offset, already in
+// the server's local time, and are shown as they are.
+const IST = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit",
+  hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+});
+export function istTime(t) {
+  if (!t) return "—";
+  const s = String(t);
+  if (!/(Z|[+-]\d\d:?\d\d)$/.test(s)) return esc(s.replace("T", " ").slice(0, 16));
+  const d = new Date(s);
+  if (Number.isNaN(d.getTime())) return esc(s);
+  const p = Object.fromEntries(IST.formatToParts(d).map((x) => [x.type, x.value]));
+  return `${p.year}-${p.month}-${p.day} ${p.hour}:${p.minute}`;
+}
